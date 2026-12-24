@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "1.0.0",
+  "updatedAt": "2026-12-24",
+  "description": "CreateAll Studio P02 PSD 图层三分法（桶 A/B/C）、失真特效识别与图层名启发式规则配置。由 template-parser 运行时直接加载生效。",
+  "defaultBucketCMinAreaPx": 40000,
+  "defaultMaxLossItems": 2000,
+  "sectionBandHeightPx": 1200,
+  "complexEffectKeys": [
+    "bevel",
+    "outerGlow",
+    "innerGlow",
+    "patternOverlay",
+    "satin",
+    "gradientOverlay"
+  ],
+  "layerNamePatterns": {
+    "suspiciousRasterText": {
+      "pattern": "(?:文字|文案|标题|主标|副标|促销|活动|满减|双11|双十一|618|价格|优惠|折扣|买一送一|尺码|参数|信息|卖点|表格|洗标|标签|海报|标语|推荐|banner|promo|price|title|text|size)",
+      "flags": "i",
+      "description": "命中这些关键词的栅格图层名称会直接触发疑似含死字（桶 C）候选标记"
+    },
+    "sizeTable": {
+      "pattern": "(?:尺码表|尺码推荐|尺码参数|体重|身高|size.?table|size.?chart)",
+      "flags": "i",
+      "description": "用于识别尺码表类语义图层/智能对象"
+    },
+    "measurementDiagram": {
+      "pattern": "(?:测量|示意图|平铺尺寸|衣长|胸围|肩宽|腰围|臀围|裤长)",
+      "flags": "i",
+      "description": "用于识别平铺尺码测量示意图图层"
+    },
+    "artText": {
+      "pattern": "(?:艺术字|标题|主标|slogan|logo|文案)",
+      "flags": "i",
+      "description": "用于识别标题/艺术字类智能对象或装饰文字层"
+    },
+    "canvasBackground": {
+      "pattern": "^(?:背景|background)$",
+      "flags": "i",
+      "description": "用于识别画布最底层背景图层"
+    }
+  }
+}

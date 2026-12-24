@@ -1,0 +1,14 @@
+{
+  "bundleVersion": "1.3.0",
+  "builtAt": "2026-12-24T13:56:23.892Z",
+  "templateParserVersion": "0.1.0",
+  "templateParserIndexSha256": "f93592798a522801a9c41a6b82f006c7d3c126bfb18db3b76a1551c15ba8ace8",
+  "agPsdVersion": "34.2.6",
+  "supportedPlatforms": [
+    "darwin",
+    "win32",
+    "linux"
+  ],
+  "minNodeMajor": 20,
+  "includesSecrets": false
+}

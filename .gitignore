@@ -1,0 +1,12 @@
+.DS_Store
+Thumbs.db
+/node_modules/
+*.log
+.env
+.env.*
+smoke-out/
+psd-test-*/
+tmp/
+dist/
+!skills/*/vendor/node_modules/
+!skills/*/vendor/node_modules/**

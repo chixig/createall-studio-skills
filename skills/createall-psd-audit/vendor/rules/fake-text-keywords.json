@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "1.0.0",
+  "updatedAt": "2026-12-24",
+  "description": "CreateAll Studio P02 桶 C 死图假字高危词典配置（旧促销/价格/尺码成分/水洗标）。由 ocr-sweep.ts 运行时直接加载生效。",
+  "oldPromotionPatterns": [
+    { "label": "DOUBLE_11", "pattern": "双\\s*(?:11|十一)", "flags": "i" },
+    { "label": "DOUBLE_12", "pattern": "双\\s*(?:12|十二)", "flags": "i" },
+    { "label": "SHOPPING_FESTIVAL_618", "pattern": "(?:^|[^\\dA-Za-z])618(?:$|[^\\dA-Za-z])", "flags": "" },
+    { "label": "SHOPPING_FESTIVAL_CN", "pattern": "(?:年货节|女王节|女神节|开学季|国庆大促|店庆|周年庆|狂欢节|大促)", "flags": "i" },
+    { "label": "FULL_REDUCTION", "pattern": "满\\s*\\d+(?:\\.\\d+)?\\s*(?:元)?\\s*减\\s*\\d+(?:\\.\\d+)?", "flags": "i" },
+    { "label": "FULL_REDUCTION_WORD", "pattern": "满减", "flags": "" },
+    { "label": "BUY_GET_FREE", "pattern": "买\\s*[一二三四五1-9]\\s*送\\s*[一二三四五1-9]", "flags": "i" },
+    { "label": "DIRECT_DISCOUNT", "pattern": "(?:狂欢价|活动价|到手价|预售价|秒杀价|限时特惠|清仓特卖|立减\\s*\\d+|直降\\s*\\d+|领券减\\s*\\d+|折上折|前\\s*\\d+\\s*名)", "flags": "i" },
+    { "label": "PERCENT_OFF", "pattern": "(?:\\d+(?:\\.\\d+)?\\s*折|全场\\s*包邮|限时\\s*秒杀|(?:\\d+\\s*%\\s*OFF)\\b)", "flags": "i" },
+    { "label": "STANDALONE_DISCOUNT_CHAR", "pattern": "折", "flags": "" }
+  ],
+  "priceSymbolPatterns": [
+    { "label": "CURRENCY_SYMBOL_PRICE", "pattern": "[¥￥$]\\s*\\d+(?:\\.\\d+)?", "flags": "" },
+    { "label": "STANDALONE_CURRENCY_SYMBOL", "pattern": "[¥￥$]", "flags": "" },
+    { "label": "RMB_PRICE", "pattern": "(?:RMB|CNY)\\s*\\d+(?:\\.\\d+)?", "flags": "i" },
+    { "label": "YUAN_PRICE", "pattern": "\\d+(?:\\.\\d+)?\\s*元(?:\\s*起)?", "flags": "" }
+  ],
+  "specOrSizePatterns": [
+    { "label": "SIZE_OR_MEASUREMENT", "pattern": "(?:尺码表|尺码推荐|尺码|均码|衣长|胸围|肩宽|袖长|腰围|臀围|裤长|建议身高|建议体重)", "flags": "" },
+    { "label": "SIZE_LETTER_TAG", "pattern": "(?:^|[^A-Za-z])(?:XXS|XS|XXL|XXXL|2XL|3XL|4XL|5XL|6XL|[SML]|XL)\\s*码", "flags": "i" },
+    { "label": "FABRIC_COMPOSITION", "pattern": "(?:\\d+(?:\\.\\d+)?%\\s*(?:棉|聚酯纤维|涤纶|氨纶|锦纶|粘纤|羊毛|羊绒|桑蚕丝|亚麻|莱赛尔|莫代尔)|面料成分|成分说明|含绒量|充绒量|克重)", "flags": "" },
+    { "label": "WASHCARE_OR_SKU", "pattern": "(?:洗涤说明|水洗标|不可漂白|悬挂晾干|款号|货号)", "flags": "" }
+  ],
+  "standaloneFabricCharPattern": {
+    "pattern": "^(?:棉|麻|丝|绒|毛|涤|锦|氨|粘)$",
+    "flags": ""
+  },
+  "standaloneSizeCodePattern": {
+    "pattern": "^(?:S|M|L)$",
+    "flags": "i"
+  }
+}
