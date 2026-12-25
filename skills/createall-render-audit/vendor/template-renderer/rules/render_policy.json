@@ -1,0 +1,37 @@
+{
+  "degradation": {
+    "smartObjectHybridMinCount": 1,
+    "clippingMaskHybridMinCount": 2,
+    "adjustmentLayerProtectedMinCount": 1,
+    "screenHighRiskProtectedMinCount": 3,
+    "screenSmartObjectProtectedMinCount": 12,
+    "screenClippingMaskProtectedMinCount": 24,
+    "complexTextProtectedMinCount": 1,
+    "complexTextRotationThresholdDeg": 0.5,
+    "screenGapMinPx": 12,
+    "targetScreenMinHeightPx": 450,
+    "targetScreenMaxHeightPx": 1450,
+    "splitScanWindowPx": 180
+  },
+  "layout": {
+    "desktopContentWidthPx": 1000,
+    "defaultFontSizePx": 24,
+    "lineHeightRatio": 1.2,
+    "backgroundHex": "#FFFFFF",
+    "textHex": "#1F2329"
+  },
+  "autoQa": {
+    "minFontSizeFloorPx": 18,
+    "maxTextOverflowRatio": 0.20,
+    "maxSiblingOverlapRatio": 0.05
+  },
+  "compression": {
+    "jpegQualityInitial": 90,
+    "jpegQualityMin": 65,
+    "jpegQualityMax": 95,
+    "jpegBinaryMaxIters": 5,
+    "subMaxHeightRatio": 0.60,
+    "pddStrictAuditMaxKb": 1024,
+    "chroma444MinQuality": 82
+  }
+}

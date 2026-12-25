@@ -1,0 +1,31 @@
+{
+  "bundleVersion": "1.0.0",
+  "builtAt": "2026-12-25T09:13:35.637Z",
+  "templateRendererVersion": "0.1.0",
+  "templateRendererIndexSha256": "d5e350b104a6338683ccf8f60a3ec70bab416cedc8cebe0383006dd324685957",
+  "templateParserVersion": "0.1.0",
+  "templateParserIndexSha256": "f93592798a522801a9c41a6b82f006c7d3c126bfb18db3b76a1551c15ba8ace8",
+  "rulesSha256": {
+    "renderer/render_policy.json": "432c523002921aebc31390e570ebf0c0056b8fbb05028c47fd6c9052684a1598",
+    "renderer/slice_rules.json": "7eb176f59ed279a4afb704c7642cb976beb1b91284abf909ecce2f6a7019fa53",
+    "renderer/font_fallback_map.json": "b1255f2ee9faa7462e90ab7f35394b5d0842c4e4cba86593aa07062acf8faa04",
+    "renderer/washcare_gb8685_map.json": "c79bd900f04182f7c882ee7a400ab64423a12a019e7ff8604064b3375527feca",
+    "parser/bucket-rules.json": "ed4bccc9c2a13245995d6662247649e7f42addd7c032a687dc4cca44bd129f3b",
+    "parser/font-rules.json": "4470eeb32dc07eae3477d9ee9c5915f6f3d44130d4bf2c80336a0471981ca2a9",
+    "parser/fake-text-keywords.json": "3c8ad1b9f362035bcfb7ad521c64d614154ecaff9caf712ed997e7aa1c7f1a1a",
+    "parser/vision-audit-policy.json": "8ef50bb4e2561e69563210bd9cfa91a0c3d113fa916aba83be9315f48895dde3"
+  },
+  "agPsdVersion": "34.2.6",
+  "dependencies": {
+    "ag-psd": "34.2.6",
+    "base64-js": "1.5.1",
+    "pako": "2.1.0"
+  },
+  "supportedPlatforms": [
+    "darwin",
+    "win32",
+    "linux"
+  ],
+  "minNodeMajor": 20,
+  "includesSecrets": false
+}

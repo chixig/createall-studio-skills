@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.1.0",
+  "updated_at": "2026-12-10",
+  "evidence_status": "LOCKED_POLICY_PENDING_D4_FONT_LICENSE_AUDIT",
+  "requires_human_confirm": true,
+  "allow_silent_replacement": false,
+  "persist_scope_on_confirm": "L2_TEMPLATE",
+  "audit_log_required": true,
+  "bundled_open_fonts": {
+    "SourceHanSansSC": { "name": "思源黑体", "license": "SIL OFL 1.1", "weights": [300, 400, 500, 700, 900], "dir": "fonts/open/source-han-sans/" },
+    "SourceHanSerifSC": { "name": "思源宋体", "license": "SIL OFL 1.1", "weights": [400, 600, 700, 900], "dir": "fonts/open/source-han-serif/" },
+    "AlibabaPuHuiTi3": { "name": "阿里巴巴普惠体 3.0", "license": "Alibaba Free Commercial", "weights": [300, 400, 500, 600, 700, 800], "dir": "fonts/open/alibaba-puhuiti3/" },
+    "ZCOOLXiaoWei": { "name": "站酷小薇LOGO体", "license": "ZCOOL Free Commercial", "weights": [400], "dir": "fonts/open/zcool-xiaowei/" }
+  },
+  "commercial_to_open_mappings": [
+    { "postscript_prefixes": ["FZLanTingHei", "FZZhengHei", "FZQiTi", "MicrosoftYaHei", "PingFangSC"], "style": "SANS_MODERN", "primary": "AlibabaPuHuiTi3", "secondary": "SourceHanSansSC", "keep_weight": true },
+    { "postscript_prefixes": ["HYQiHei", "MHeiPRC", "AdobeHeitiStd", "SimHei"], "style": "SANS_NEUTRAL", "primary": "SourceHanSansSC", "secondary": "AlibabaPuHuiTi3", "keep_weight": true },
+    { "postscript_prefixes": ["FZShuSong", "FZXiaoBiaoSong", "FZYaSong", "HYSongYun", "AdobeSongStd", "SimSun"], "style": "SERIF", "primary": "SourceHanSerifSC", "secondary": "ZCOOLXiaoWei", "keep_weight": true },
+    { "postscript_prefixes": ["HYShangWeiShouShu", "FZZJ-", "HYYouRan"], "style": "DISPLAY", "primary": "ZCOOLXiaoWei", "secondary": "SourceHanSerifSC", "keep_weight": false }
+  ],
+  "default_unmatched": { "primary": "SourceHanSansSC", "requires_human_confirm": true },
+  "offlineLocalCssStacks": {
+    "SourceHanSansSC": "'Source Han Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'STHeiti', sans-serif",
+    "SourceHanSerifSC": "'Source Han Serif SC', 'Songti SC', 'STSong', serif",
+    "AlibabaPuHuiTi3": "'Alibaba PuHuiTi 3.0', 'PingFang SC', 'Hiragino Sans GB', 'STHeiti', sans-serif",
+    "ZCOOLXiaoWei": "'ZCOOL XiaoWei', 'Songti SC', 'STSong', serif"
+  }
+}

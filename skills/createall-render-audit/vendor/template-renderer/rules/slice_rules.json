@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.1.0",
+  "updated_at": "2026-12-10",
+  "evidence_status": "SHENHUI_MEASURED_BASELINE_VERIFY_BEFORE_LIVE_SHOP",
+  "calibration_note": "五平台规格基于深绘实证与 DEC-A4 锁死；正式商用前须于真实店铺后台复核最新类目限额；KUAISHOU 为已锁定 DISABLED_PLACEHOLDER（显式请求返 403 FEATURE_GATE_DISABLED，0 包/0 文件/0 外调）。",
+  "smart_knife_defaults": {
+    "no_cut_buffer_px": 4,
+    "section_lookback_px": 350,
+    "min_tail_height_px": 180,
+    "prefer_zero_variance_row": true,
+    "dir_template": "{season_wave}/{spu_code}/{spu_code}_{platform}_{terminal}_{width}"
+  },
+  "platforms": {
+    "TAOBAO_TMALL": {
+      "enabled": true,
+      "tier": "P0_EXPORT_AND_P0_DIRECT",
+      "canvas_widths_px": [750, 790, 1200],
+      "detail_slice": { "wireless_px": [750, 790], "pc_px": 1200, "max_height_px": 1500, "max_count": 20, "max_kb": 3072, "name_tpl": "{index_pad2}.{ext}", "formats": ["jpg", "png"] },
+      "channel_slot_count": 16,
+      "slots": {
+        "main_1to1": { "min_px": [800, 800], "max_count": 5, "max_kb": 10240, "lock_slot1_on_update": true },
+        "wireless_5plus10": { "extra_count": 10 },
+        "color_swatch": { "ratio": "1:1", "per_color": true },
+        "vertical_2to3": { "exact_px": [1440, 2160] },
+        "transparent_png": { "exact_px": [800, 800], "format": "png", "true_alpha": true },
+        "multi_ratios": ["3:4", "9:16"],
+        "qual_certs": { "min_count": 2 }
+      },
+      "checks": ["store_brand_category_map", "erp_sku_code_align", "price_stock_readonly"]
+    },
+    "DOUDIAN": {
+      "enabled": true,
+      "tier": "P0_EXPORT_AND_P0_DIRECT",
+      "canvas_widths_px": [750, 790],
+      "detail_slice": { "wireless_px": [750], "max_height_px": 1500, "max_count": 20, "max_kb": 5120, "name_tpl": "{index_pad2}.{ext}", "formats": ["jpg", "png"] },
+      "channel_slot_count": 12,
+      "slots": {
+        "main_1to1": { "min_width_px": 600, "max_kb": 5120, "lock_slot1_on_update": true },
+        "color_preview": { "ratio": "1:1", "max_kb": 5120 },
+        "main_3to4_and_long_3to4": { "min_main": [375, 500], "min_long": [300, 400], "max_kb": 5120 },
+        "white_bg": { "ratio": "1:1", "pure_white_rgb": 255, "max_kb": 5120 },
+        "wash_care_or_tag": { "apparel_mandatory": true, "max_kb": 5120 },
+        "five_cert_slots": { "types": ["quality_report", "ref_price_proof", "customs", "time_honored", "gift_qual"], "max_px": [2000, 2000], "max_kb": 5120 },
+        "video": { "ratios": ["1:1", "3:4", "9:16"], "format": "mp4", "max_mb": 100, "max_sec": 60, "passthrough_only": true }
+      },
+      "checks": ["doudian_size_table", "short_title_4_10_chars", "mandatory_fabric_fact", "category_misplaced_warn"]
+    },
+    "JD": {
+      "enabled": true,
+      "tier": "P0_EXPORT_AND_OPT3_DIRECT",
+      "canvas_widths_px": [750, 790, 1200],
+      "detail_slice": { "wireless_px": [750], "pc_px": 990, "max_height_px": 1500, "max_count": 30, "max_kb": 3072, "name_tpl": "{index_pad2}.{ext}", "formats": ["jpg", "png"] },
+      "slot_levels": ["SPU_MAIN_AND_LIST", "COLOR_SEARCH_AND_AUX"],
+      "self_operated_4_fallbacks": {
+        "upc_barcode_required": true,
+        "self_operated_spu_code_source": ["product_style_code", "item_code"],
+        "sku_barcode_source": ["barcode", "merchant_sku_code"],
+        "self_operated_jd_price_fallback_to_jd_price": true
+      }
+    },
+    "PDD": {
+      "enabled": true,
+      "tier": "P0_EXPORT_AND_OPT3_DIRECT",
+      "canvas_widths_px": [750],
+      "detail_slice": { "wireless_px": [750], "max_height_px": 1500, "max_count": null, "max_kb": 2048, "name_tpl": "{index_pad2}.jpg", "formats": ["jpg", "jpeg", "png"] },
+      "channel_slot_count": 6,
+      "slots": {
+        "carousel_main": { "exact_px": [800, 800], "min_px": [480, 480], "max_count": 10, "max_kb": 1024, "binary_compress": { "q_min": 65, "q_max": 95, "max_iters": 5, "floor_err": "RENDER_COMPRESSION_QUALITY_FLOOR" } },
+        "color_preview": { "exact_px": [800, 800], "max_kb": 1024 },
+        "pure_white_bg": { "exact_px": [800, 800], "pure_white_rgb": 255, "single_centered_subject": true, "max_kb": 3072 },
+        "long_2to3_no_text": { "exact_px": [800, 1200], "ratio": "2:3", "max_kb": 3072, "forbid_text_logo_watermark": true },
+        "package_label": { "min_px": [480, 480], "max_kb": 3072 },
+        "video": { "max_sec": 60, "max_mb": 20 }
+      },
+      "checks": ["group_single_market_price_order", "external_link_price_anti_offline"]
+    },
+    "VIP": {
+      "enabled": true,
+      "tier": "P0_FIRST_CLASS_PACKAGE_ENDPOINT",
+      "canvas_widths_px": [750, 650],
+      "detail_slice": { "target_width_px": 750, "max_height_px": 1600, "max_count": 50, "max_kb": 2048, "name_tpl": "{seq_num}.jpg", "slice_num_range": [601, 650], "formats": ["jpg", "png"] },
+      "slots": {
+        "display_main": { "required": true },
+        "transparent_png": { "required": true, "format": "png", "true_alpha": true },
+        "hang_tag": { "required": true },
+        "vip_height_weight_table": { "component_id": "CMP-01", "variant": "VIP_HEIGHT_WEIGHT_MATRIX", "required": true }
+      }
+    },
+    "KUAISHOU": {
+      "enabled": false,
+      "tier": "DISABLED_PLACEHOLDER",
+      "status": "PENDING_REAL_SAMPLE_VERIFICATION"
+    }
+  }
+}

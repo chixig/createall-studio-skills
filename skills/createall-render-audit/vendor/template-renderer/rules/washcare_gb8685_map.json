@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.1.1",
+  "updated_at": "2026-12-11",
+  "evidence_status": "STARTER_16_MAPPINGS_BUNDLED_FULL_140_SVG_PACK_REQUIRED_AT_NODE1",
+  "standard_ref": "GB/T 8685-2008 (文档套件内置16条高频起步正则映射；完整140国标无版权SVG矢量二进制文件包须于 NODE-1/WBS-16 建仓补齐)",
+  "bundled_starter_symbol_count": 16,
+  "target_full_standard_symbol_count": 140,
+  "svg_binaries_bundled_in_doc_suite": false,
+  "unmapped_policy": "MARK_UNMAPPED_AND_REQUIRE_HUMAN_SELECT",
+  "allow_brand_svg_override": true,
+  "auto_contrast_switch": {
+    "luminance_formula": "L = (0.2126 * R + 0.7152 * G + 0.0722 * B) / 255",
+    "dark_bg_l_threshold": 0.45,
+    "below_threshold": { "variant": "INVERTED_LIGHT", "hex": "#FFFFFF" },
+    "at_or_above_threshold": { "variant": "STANDARD_DARK", "hex": "#1F2329" }
+  },
+  "categories": ["WASHING", "BLEACHING", "DRYING", "IRONING", "PROFESSIONAL_CARE"],
+  "symbols": [
+    { "code": "WASH_30_NORMAL", "cat": "WASHING", "svg_key": "gb8685/wash/30_normal.svg", "label": "最高洗涤温度30℃，常规程序", "regex": ["30[°℃度]?水洗", "最高洗涤温度30[°℃度]?$"] },
+    { "code": "WASH_30_GENTLE", "cat": "WASHING", "svg_key": "gb8685/wash/30_gentle.svg", "label": "最高洗涤温度30℃，缓和程序", "regex": ["30[°℃度]?轻柔(?:机洗|水洗)?", "最高洗涤温度30[°℃度]?[，,\\s]*缓和"] },
+    { "code": "WASH_40_NORMAL", "cat": "WASHING", "svg_key": "gb8685/wash/40_normal.svg", "label": "最高洗涤温度40℃，常规程序", "regex": ["40[°℃度]?水洗", "最高洗涤温度40[°℃度]?$"] },
+    { "code": "WASH_HAND_ONLY", "cat": "WASHING", "svg_key": "gb8685/wash/hand_only.svg", "label": "仅可手洗，最高40℃", "regex": ["仅可手洗", "建议手洗", "不可机洗"] },
+    { "code": "WASH_DO_NOT", "cat": "WASHING", "svg_key": "gb8685/wash/do_not_wash.svg", "label": "不可水洗", "regex": ["不可水洗", "禁止水洗"] },
+    { "code": "BLEACH_DO_NOT", "cat": "BLEACHING", "svg_key": "gb8685/bleach/do_not.svg", "label": "不可漂白", "regex": ["不可漂白", "禁止漂白", "不可氯漂"] },
+    { "code": "BLEACH_OXYGEN", "cat": "BLEACHING", "svg_key": "gb8685/bleach/non_chlorine.svg", "label": "仅允许氧漂/非氯漂", "regex": ["仅允许氧漂", "可氧漂", "非氯漂"] },
+    { "code": "DRY_LINE_SHADE", "cat": "DRYING", "svg_key": "gb8685/dry/line_shade.svg", "label": "在阴凉处悬挂晾干", "regex": ["悬挂晾干", "阴凉处悬挂晾干", "通风处阴干"] },
+    { "code": "DRY_FLAT_SHADE", "cat": "DRYING", "svg_key": "gb8685/dry/flat_shade.svg", "label": "在阴凉处平摊晾干", "regex": ["平摊晾干", "平铺晾干"] },
+    { "code": "DRY_TUMBLE_LOW", "cat": "DRYING", "svg_key": "gb8685/dry/tumble_low60.svg", "label": "翻转干燥，低温最高60℃", "regex": ["低温烘干", "翻转干燥[，,\\s]*低温"] },
+    { "code": "DRY_NO_TUMBLE", "cat": "DRYING", "svg_key": "gb8685/dry/no_tumble.svg", "label": "不可翻转干燥", "regex": ["不可翻转干燥", "不可烘干"] },
+    { "code": "IRON_LOW_110", "cat": "IRONING", "svg_key": "gb8685/iron/low_110.svg", "label": "熨斗底板最高温度110℃", "regex": ["最高温度110[°℃度]?", "低温熨烫", "110[°℃度]?垫布熨烫"] },
+    { "code": "IRON_MED_150", "cat": "IRONING", "svg_key": "gb8685/iron/med_150.svg", "label": "熨斗底板最高温度150℃", "regex": ["最高温度150[°℃度]?", "中温熨烫"] },
+    { "code": "IRON_DO_NOT", "cat": "IRONING", "svg_key": "gb8685/iron/do_not.svg", "label": "不可熨烫", "regex": ["不可熨烫", "禁止熨烫"] },
+    { "code": "PRO_DRYCLEAN_P", "cat": "PROFESSIONAL_CARE", "svg_key": "gb8685/pro/dryclean_p.svg", "label": "常规干洗", "regex": ["常规干洗", "缓和干洗", "专业干洗"] },
+    { "code": "PRO_NO_DRYCLEAN", "cat": "PROFESSIONAL_CARE", "svg_key": "gb8685/pro/no_dryclean.svg", "label": "不可干洗", "regex": ["不可干洗", "禁止干洗"] }
+  ]
+}
