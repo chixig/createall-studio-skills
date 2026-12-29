@@ -1,29 +1,28 @@
 # CreateAll Studio · P02 PSD 解析规则库（`rules/`）
 
-本目录是 CreateAll Studio PSD 模板解析、字体合规、死图假字告警与视觉扫雷的**唯一可读规则真相源**。所有配置文件均由程序在运行时直接读取加载生效，而非仅作说明文档。
+本目录是 CreateAll Studio PSD 模板模块切分、业务终态三分类、字体合规、死图假字告警与视觉扫雷的**唯一运行时规则真相源**。所有配置文件均由程序在运行时直接读取加载生效，并参与组合 SHA-256 指纹 `RULES_BUNDLE_SHA256` 校验。
 
-## 一、4 份规则文件分工
+- **人类可读完整手册**：[DOCS/P02-业务语义解析规则手册.md](../../../DOCS/P02-业务语义解析规则手册.md)
 
-| 文件 | 作用 | 运行时消费者 |
-|---|---|---|
-| `bucket-rules.json` | 桶 A/B/C 分桶面积阈值、图层名识别词表、复杂失真特效键表、分屏带高 | `packages/template-parser/src/psd-analyzer.ts` |
-| `font-rules.json` | 4 套受控免费开源字体精确白名单 + 商用字体版权与开源替代规则表 | `packages/template-parser/src/font-policy.ts` |
-| `fake-text-keywords.json` | 桶 C 死图假字高危词典（旧促销、价格符号、尺码/面料成分、水洗标/款号） | `packages/template-parser/src/ocr-sweep.ts` |
-| `vision-audit-policy.json` | 桶 C 视觉分流 4 类业务角色、衣服印花排除约束、0–1000 归一化坐标、切片尺寸与 `maxTokens` 预算 | `packages/agent-harness/src/p02-template-inspector.ts` + `createall-psd-audit` Skill + 外发测试包 |
+## 一、6 份规则文件分工
 
-## 二、人工测试纠偏 → 沉淀到 `rules/` 标准流程（必守）
+| 文件 | 版本 | 作用 | 运行时消费者 |
+| :--- | :-: | :--- | :--- |
+| `module-rules.json` | `2.2.0` | 19 种标准业务职责（`M01–M19`）、共享底图、结构聚类、重复标题与 DAG 切分参数、跨品类隔离 `X` | `packages/template-parser/src/module-segmenter.ts` |
+| `semantic-taxonomy-rules.json` | `2.2.0` | 41 个业务二级子类（`E01–E18 / F01–F10 / D01–D13`）、双场景默认表、占位文案与全同尺码值检测、6 类待确认触发器、内部预处理与视觉映射 | `packages/template-parser/src/semantic-classifier.ts` |
+| `bucket-rules.json` | `1.0.0` | 底层技术分层（桶 A/B/C）面积阈值、图层名识别词表、复杂失真特效键表、旧分带带高 | `packages/template-parser/src/psd-analyzer.ts` |
+| `font-rules.json` | `1.0.0` | 4 套受控免费开源字体精确白名单 + 商用字体版权与开源替代规则表 | `packages/template-parser/src/font-policy.ts` |
+| `fake-text-keywords.json` | `1.0.0` | 桶 C 死图假字高危词典（旧促销、价格符号、尺码/面料成分、水洗标/款号） | `packages/template-parser/src/ocr-sweep.ts` |
+| `vision-audit-policy.json` | `1.3.0` | 桶 C 视觉分流 5 类业务角色 / 6 项动作、衣服印花防误杀、0–1000 归一化坐标、切片尺寸与 `maxTokens` 预算 | `packages/agent-harness/src/p02-template-inspector.ts` + `createall-psd-audit` Skill |
 
-每当人工肉眼验收（或外部测试员导出 `createall-system-sync-ticket.md`）发现拆解或扫雷需要调整时，**严禁只在对话中口头提醒或零散硬编码进业务代码**，必须按 4 步闭环沉淀：
+## 二、人工测试纠偏 → 沉淀到 `rules/` 标准 4 步闭环
 
-1. **落位修改对应 JSON**：
-   - 新商用字体 / 替换提醒 → 更新 `font-rules.json`
-   - 新漏网旧促销 / 质检 / 尺码关键词 → 更新 `fake-text-keywords.json`
-   - 分桶阈值 / 图层名启发式规则 → 更新 `bucket-rules.json`
-   - 视觉误杀（如新服饰部位印花）或漏雷指令 / 模型参数 → 更新 `vision-audit-policy.json`
-2. **强制补写 1 条防复发回归单测**：在 `packages/template-parser/src/test/template-parser.test.ts` 或 `packages/agent-harness/src/test/agent-harness.test.ts` 补 1 条验证用例，锁死本次纠偏经验。
-3. **验证构建与全绿测试**：
+1. **落位修改对应 JSON**（并同步更新 `updatedAt` 与 [P02-业务语义解析规则手册.md](../../../DOCS/P02-业务语义解析规则手册.md)）。
+2. **强制补写 1 条防复发回归单测**：在 `packages/template-parser/src/test/semantic-parser.test.ts` 或 `template-parser.test.ts` 补用例锁死纠偏经验。
+3. **验证编译与全绿测试**：
    ```bash
-   pnpm --filter @createall-studio/template-parser typecheck && pnpm --filter @createall-studio/template-parser test
-   pnpm --filter @createall-studio/agent-harness typecheck && pnpm --filter @createall-studio/agent-harness test
+   pnpm --filter @createall-studio/template-parser typecheck && \
+   pnpm --filter @createall-studio/template-parser build && \
+   pnpm --filter @createall-studio/template-parser test
    ```
-4. **同步验收 Skill 与外发包**：执行 `drift-check` 确认 0 漂移；如需发给外部测试员，重跑 `pack-standalone.mjs` 产出最新版独立测试包。
+4. **核验 Skill 零漂移**：运行 `createall-psd-audit` 的 `drift-check` 确认 `0 漂移`；如需同步公开 Skill 仓，须经用户确认后再执行推送。

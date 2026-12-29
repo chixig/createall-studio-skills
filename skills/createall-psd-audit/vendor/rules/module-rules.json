@@ -1,0 +1,292 @@
+{
+  "schemaVersion": "2.2.0",
+  "updatedAt": "2026-12-29",
+  "modules": [
+    {
+      "code": "M01",
+      "name": "主视觉海报 / KV",
+      "description": "模特大片 + 主副标 + 氛围英文；有时嵌色卡或小卖点",
+      "positionPrior": 0,
+      "textPattern": "主视觉|形象图|海报|首屏|封面|主banner|^KV$",
+      "groupPattern": "主视觉|形象图|海报|首屏|封面|主banner|^KV$|海报",
+      "visualWeight": 2,
+      "structureWeight": 2
+    },
+    {
+      "code": "M02",
+      "name": "风格、设计与场景叙事",
+      "description": "系列主题、趋势拼贴、设计理念、穿着场合矩阵（如运动 8 图标）",
+      "positionPrior": 0.2,
+      "textPattern": "风格展示|设计理念|穿着场合|运动场景|潮流资讯|趋势拼贴|场景展示|适用.*场合|设计师解读|设计解读|潮流趋势|百搭潮流|元素解读|ELEMENTREADING",
+      "groupPattern": "风格展示|设计理念|穿着场合|运动场景|潮流资讯|趋势拼贴|场景展示|场合|适用.*场合|设计师解读|设计解读|潮流趋势|百搭潮流|元素解读|ELEMENTREADING",
+      "visualWeight": 3,
+      "structureWeight": 2
+    },
+    {
+      "code": "M03",
+      "name": "卖点与功能解读",
+      "description": "编号卖点卡、特点图标条、功能解剖引线标注图（内衣/功能服常见）",
+      "positionPrior": 0.25,
+      "textPattern": "功能解读|功能解析|卖点|买点|亮点展示|解剖|功能特点|产品优势|产品特色|特色|亮点|大优势|(?<!面料|材质)特点|核心卖点",
+      "groupPattern": "功能解读|功能解析|卖点|买点|亮点展示|解剖|功能特点|产品优势|功能|产品特色|特色|亮点|大优势|(?<!面料|材质)特点|核心卖点",
+      "visualWeight": 2,
+      "structureWeight": 2
+    },
+    {
+      "code": "M04",
+      "name": "面料与工艺解析",
+      "description": "原料/棉花/羊毛图、织纹微距、环保印染、防水/防钻绒试验、缝制工艺",
+      "positionPrior": 0.35,
+      "textPattern": "面料解析|材质解析|面料展示|工艺解析|织物|精工良匠|fabric|面料特点|不一样的面料|面料解说|面料说明|材质特点|精选面料|甄选面料",
+      "groupPattern": "面料解析|材质解析|面料展示|工艺解析|织物|精工良匠|fabric|工艺|面料特点|不一样的面料|面料解说|面料说明|材质特点|精选面料|甄选面料",
+      "visualWeight": 3,
+      "structureWeight": 2
+    },
+    {
+      "code": "M05",
+      "name": "商品档案 / 基本参数",
+      "description": "品牌、款号、品名、颜色、成分、季节等键值表；常与指数/洗护/尺码拼在一屏",
+      "positionPrior": 0.3,
+      "textPattern": "商品信息|宝贝信息|产品信息|商品档案|基本参数|产品参数|商品参数|productinformation|基本信息|PRODUCTINFO|PRODUCTLNFO|LNFORMATION|INFOROFIN",
+      "groupPattern": "商品信息|宝贝信息|产品信息|商品档案|基本参数|产品参数|商品参数|productinformation|参数|基本信息|PRODUCTINFO|PRODUCTLNFO|LNFORMATION|INFOROFIN",
+      "visualWeight": 3,
+      "structureWeight": 4
+    },
+    {
+      "code": "M06",
+      "name": "属性指数条",
+      "description": "柔软/厚薄/弹力/版型/长度/透气刻度条与选中高亮（缺选中值的纯图标不强判）",
+      "positionPrior": 0.35,
+      "textPattern": "(?:厚薄|弹力|柔软|版型|属性|透气|长度)指数|属性分析",
+      "groupPattern": "(?:厚薄|弹力|柔软|版型|属性|透气|长度)指数|属性分析|指数",
+      "visualWeight": 2,
+      "structureWeight": 4
+    },
+    {
+      "code": "M07",
+      "name": "成衣尺寸与量法",
+      "description": "测量线稿 + 字段 + 单位 + 尺码值（成人 S–6XL / 童装 6–22 码）+ 误差说明",
+      "positionPrior": 0.4,
+      "textPattern": "成衣尺寸|商品尺寸|尺码(?:表|参数|参考|信息|对照)|测量方法|尺寸表|sizereference|sizechart|productsize|^尺码(?:衣长|胸围|肩宽)|产品尺码表|尺寸参考|成衣尺码|尺寸说明",
+      "groupPattern": "成衣尺寸|商品尺寸|尺码(?:表|参数|参考|信息|对照)|测量方法|尺寸表|sizereference|sizechart|productsize|尺寸|产品尺码表|尺寸参考|成衣尺码|尺寸说明",
+      "visualWeight": 2,
+      "structureWeight": 4
+    },
+    {
+      "code": "M08",
+      "name": "选码推荐与试穿报告",
+      "description": "身高体重推荐矩阵、模特三围/常穿码卡、多人试穿感受表",
+      "positionPrior": 0.42,
+      "textPattern": "尺码推荐|选码|试穿|模特尺码|身高体重|推荐尺码|sizerecommend|模特三围",
+      "groupPattern": "尺码推荐|选码|试穿|模特尺码|身高体重|推荐尺码|sizerecommend|推荐表",
+      "visualWeight": 2,
+      "structureWeight": 4
+    },
+    {
+      "code": "M09",
+      "name": "色款选择 / 多色展示",
+      "description": "圆点色卡、多色平铺排排站、环形多色拼盘（内衣常见）",
+      "positionPrior": 0.35,
+      "textPattern": "颜色展示|色款展示|多色展示|色卡|商品颜色|颜色选择|色系展示|色盘|[多一二三四五六七八九十0-9]+色可选|^colors?$|multicolor|时尚颜色|COLORCHOICES|COLORCHOLCES|COLOROPTIONS",
+      "groupPattern": "颜色展示|色款展示|多色展示|色卡|商品颜色|颜色选择|色系展示|色盘|[多一二三四五六七八九十0-9]+色可选|^colors?$|multicolor|色款|时尚颜色|COLORCHOICES|COLORCHOLCES|COLOROPTIONS",
+      "visualWeight": 2,
+      "structureWeight": 4
+    },
+    {
+      "code": "M10",
+      "name": "模特上身展示",
+      "description": "独立全身/半身/近景/正侧背穿搭序列；长页单模块可超 10 屏",
+      "positionPrior": 0.58,
+      "textPattern": "模特(?:展示|上身|实拍|演绎)|上身展示|models?show|showmodels?|模特图|形象展示|IMAGEDISPLAY|上身效果|穿着展示",
+      "groupPattern": "模特(?:展示|上身|实拍|演绎)|上身展示|models?show|showmodels?|模特图|^模特$|形象展示|IMAGEDISPLAY|上身效果|穿着展示",
+      "visualWeight": 3,
+      "structureWeight": 2
+    },
+    {
+      "code": "M11",
+      "name": "商品独立展示",
+      "description": "无人平铺、挂拍、静物、正/背/侧三视图（内裤品类主力模块）",
+      "positionPrior": 0.65,
+      "textPattern": "平铺|挂拍|静物|商品展示|产品展示|实物展示|独立展示|正背面|productshow",
+      "groupPattern": "平铺|挂拍|静物|商品展示|产品展示|实物展示|独立展示|正背面|productshow|商品图",
+      "visualWeight": 3,
+      "structureWeight": 2
+    },
+    {
+      "code": "M12",
+      "name": "部位与做工特写",
+      "description": "领口/袖口/口袋/拉链/走线/下摆实拍 + 编号与局部说明成对",
+      "positionPrior": 0.78,
+      "textPattern": "细节(?:展示|入微|描述|解析|实拍)|(?:产品|商品|做工)细节|部位特写|details?show|showdetails?|^details?$|部位细节",
+      "groupPattern": "细节(?:展示|入微|描述|解析|实拍)|(?:产品|商品|做工)细节|部位特写|details?show|showdetails?|^details?$|^细节$",
+      "visualWeight": 3,
+      "structureWeight": 2
+    },
+    {
+      "code": "M13",
+      "name": "穿搭组合与套件清单",
+      "description": "上下装分解、鞋包配饰搭配板、主副件推荐浮卡（区分随售件与造型道具）",
+      "positionPrior": 0.6,
+      "textPattern": "搭配(?:推荐|商品|方案|卡)|穿搭组合|潮流搭配|套件清单|collocation",
+      "groupPattern": "搭配(?:推荐|商品|方案|卡)|穿搭组合|潮流搭配|套件清单|collocation|^搭配$",
+      "visualWeight": 3,
+      "structureWeight": 4
+    },
+    {
+      "code": "M14",
+      "name": "洗护保养",
+      "description": "洗涤图标（GB/T 8685）、水温/禁忌说明、多材质保养（常附于 M05 内）",
+      "positionPrior": 0.7,
+      "textPattern": "洗涤(?:说明|方式|建议)|洗护|保养方法|washing",
+      "groupPattern": "洗涤(?:说明|方式|建议)|洗护|保养方法|washing|洗涤",
+      "visualWeight": 2,
+      "structureWeight": 2
+    },
+    {
+      "code": "M15",
+      "name": "包装与赠礼场景",
+      "description": "外箱、防水袋、礼盒多角度实拍与随附说明（另判是否真承诺赠送）",
+      "positionPrior": 0.87,
+      "textPattern": "包装|礼盒|赠礼|packaging",
+      "groupPattern": "包装|礼盒|赠礼|packaging|送人",
+      "visualWeight": 2,
+      "structureWeight": 2
+    },
+    {
+      "code": "M16",
+      "name": "品牌故事与生产背书",
+      "description": "品牌理念、主理人、品牌对比（“为什么选我们”）、6 宫格工厂/质检实力",
+      "positionPrior": 0.88,
+      "textPattern": "品牌(?:介绍|故事|理念|主理人|实力)|工厂|生产实力|关于我们|brandstory|为什么选我们",
+      "groupPattern": "品牌(?:介绍|故事|理念|主理人|实力)|工厂|生产实力|关于我们|brandstory|为什么选我们|品牌",
+      "visualWeight": 2,
+      "structureWeight": 2
+    },
+    {
+      "code": "M17",
+      "name": "购买须知与服务售后",
+      "description": "正品保障、发货/快递、发票、7 天无理由退换、色差误差、配饰非赠品说明",
+      "positionPrior": 0.95,
+      "textPattern": "购物须知|购买须知|买家须知|售后|服务保障|关于发货|发货说明|快递|物流|退换|发票|色差|道具免责|产品售后|购物保障|售后保障|SHOPPINGNOTES",
+      "groupPattern": "购物须知|购买须知|买家须知|售后|服务保障|关于发货|发货说明|快递|物流|退换|发票|色差|道具免责|服务|产品售后|购物保障|售后保障|SHOPPINGNOTES",
+      "visualWeight": 2,
+      "structureWeight": 2
+    },
+    {
+      "code": "M18",
+      "name": "促销、价签与店铺跳转",
+      "description": "原价/到手价、活动日期、搜店框、外部网址、二维码、立即购买按钮",
+      "positionPrior": 0.5,
+      "textPattern": "活动专区|促销|立即购买|二维码|搜店|扫[码描]|优惠券|到手价|原价|限时|[¥￥]|大促|满减|折扣|秒杀",
+      "groupPattern": "活动专区|促销|立即购买|二维码|搜店|扫[码描]|优惠券|到手价|原价|限时|[¥￥]|价签",
+      "visualWeight": 2,
+      "structureWeight": 2
+    },
+    {
+      "code": "M19",
+      "name": "标识与资质证据",
+      "description": "吊牌、水洗标、合格证、防伪、第三方质检/检测报告（强合规区）",
+      "positionPrior": 0.93,
+      "textPattern": "吊牌(?!价)|水洗标|洗标实拍|合格证|防伪|质检报告|检测报告|检测证书|授权书|资质证明|标签实拍",
+      "groupPattern": "吊牌(?!价)|水洗标|洗标实拍|合格证|防伪|质检报告|检测报告|检测证书|授权书|资质证明|标签实拍|凭证",
+      "visualWeight": 2,
+      "structureWeight": 4
+    }
+  ],
+  "isolation": {
+    "code": "X",
+    "name": "跨品类隔离",
+    "description": "确认真实品类后再生成业务槽位",
+    "positionPrior": 0,
+    "textPattern": "精油|护肤|滴瓶|按摩|薰衣草|化妆品|爽肤|美肌|精华液",
+    "groupPattern": "精油|护肤|按摩|化妆品|滴瓶|薰衣草",
+    "visualWeight": 1,
+    "structureWeight": 1
+  },
+  "categoryGuard": {
+    "apparelPattern": "衣长|袖长|裤长|胸围|肩宽|腰围|试穿|成衣|女装|男装|童装|内衣|文胸|上衣|连衣裙|尺码表|羽绒服",
+    "minConflictSources": 2,
+    "minDistinctTerms": 2,
+    "conflictToApparelRatio": 2
+  },
+  "sharedComponents": {
+    "navMinTerms": 3,
+    "navMinRows": 2,
+    "rowTolerancePx": 18,
+    "dividerMinWidthRatio": 0.72,
+    "dividerMaxHeightRatio": 0.06,
+    "backdropMinHeightWidths": 2,
+    "backdropPattern": "背景|底纹|底色|backdrop|background",
+    "longBackdropMinWidthRatio": 0.9,
+    "longBackdropMinHeightWidths": 4.5,
+    "longBackdropMinCanvasRatio": 0.35,
+    "coveredBackdropMinHeightWidths": 4,
+    "backdropMinTexts": 6,
+    "backdropMinForegroundPositions": 2
+  },
+  "visual": {
+    "sampleColumns": 100,
+    "trimEdgeColumns": 3,
+    "flatChannelRangeMax": 10,
+    "minFlatBandHeightRatio": 0.01,
+    "minFlatBandHeightPx": 6,
+    "jumpColumnRatioMin": 0.65,
+    "jumpChannelDiffMin": 24,
+    "dedupeDistanceWidthRatio": 0.05
+  },
+  "dag": {
+    "hardConflicts": 0,
+    "topicWeight": 10,
+    "associationPenalty": 4,
+    "orphanPenalty": 3,
+    "whitespaceWeight": 2,
+    "anchorWindowWidthRatio": 0.32,
+    "minPhotoWidthRatio": 0.2,
+    "minPhotoHeightRatio": 0.17,
+    "mainPhotoWidthRatio": 0.62,
+    "headingMaxLength": 24,
+    "subSliceThresholdPx": 2400,
+    "repeatAnchorMinWidths": 1.2,
+    "repeatCutMinWidths": 1.5
+  },
+  "structure": {
+    "cardMaxWidthRatio": 0.49,
+    "terminalPairMinTopRatio": 0.84,
+    "terminalPairMinWidthRatio": 0.34,
+    "terminalPairMaxWidthRatio": 0.52,
+    "repeatGalleryMin": 3,
+    "tableGapRatio": 0.06,
+    "headingPattern": "展示|参考|参数|推荐|试穿|信息|图解|详情|细节|说明|介绍|报告|解析|实拍|须知|尺码表|工厂|包装|设计理念|品牌故事|色卡|海报|show|detail|size|color|information|collocation|场合|reading|product[il]nfo|lnformation|display|shoppingnotes",
+    "protectedPattern": "表格|矩阵|引线|浮卡|不可分离|复合图|人物主体|衣身|合成块|连线|尺寸表|尺码表",
+    "colorRingMinItems": 5,
+    "ringRadiusRatio": 0.52,
+    "scenePattern": "^(瑜伽|骑车|骑马|滑雪|跳舞|羽毛球|篮球|赛跑|跑步|健身|网球|运动)$",
+    "sceneMinItems": 4,
+    "calloutPattern": "透气|吸湿排汗|防风|保暖|支撑|防震|弹力|塑形",
+    "calloutMinItems": 4,
+    "calloutBandWidths": 3,
+    "shortLabelMaxLength": 10,
+    "detailCaptionPattern": "^0?\\d{1,2}[.、-]?(?:简约|精致|时尚|舒适|立体|优质|加厚|经典)?(?:圆领|领口|领子|袖口|袖子|口袋|腰头|拉链|下摆|裤脚|面料|走线)",
+    "clusterWindowWidths": 0.9,
+    "sizeTermPattern": "衣长|胸围|肩宽|腰围|臀围|裤长|袖长|领围|(?<![a-z0-9])(?:XS|S|M|L|X{1,6}L|[2-6]XL)(?![a-z0-9])",
+    "sizeMinTerms": 3,
+    "fittingPatterns": [
+      "身高",
+      "体重",
+      "建议|推荐|尺码"
+    ],
+    "scaleTermPattern": "薄|适中|厚|无弹|微弹|高弹|软|硬|紧身|修身|宽松",
+    "scalePatterns": [
+      "薄.*?适中.*?厚",
+      "无弹.*?微弹.*?高弹",
+      "软.*?适中.*?硬",
+      "紧身.*?修身.*?宽松"
+    ],
+    "scaleMinGroups": 2,
+    "parameterPairPattern": "(?:品牌|品名|商品名称|货号|款号|型号|颜色|面料|成分|材质|季节|年份|尺码|价格|零售价)\\s*[:：=]\\s*[^\\s:：=]+",
+    "detailPartPattern": "领口|袖口|口袋|拉链|盘扣|下摆|细节|走线",
+    "colorMinItems": 2,
+    "thumbnailMinItems": 3,
+    "thumbnailMinSimilarity": 0.85
+  }
+}

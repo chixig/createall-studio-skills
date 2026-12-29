@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -112,12 +113,15 @@ function compileLabeledPatterns(val, ctx) {
     }
     return Object.freeze(out);
 }
+// 只记录启动时实际解析的字节，避免计算指纹时再次读盘而跨越规则版本。
+let startupRules = new Map();
 function readRuleJson(fileName) {
     const filePath = path.join(RULES_DIR, fileName);
     if (!fs.existsSync(filePath)) {
         throw new Error(`RULES_LOAD_ERROR: missing rule file ${filePath}`);
     }
     const raw = fs.readFileSync(filePath, 'utf8');
+    startupRules?.set(fileName, raw);
     return asRecord(JSON.parse(raw), fileName);
 }
 function loadBucketRulesFromDisk() {
@@ -289,4 +293,281 @@ export const LOADED_BUCKET_RULES = loadBucketRulesFromDisk();
 export const LOADED_FONT_RULES = loadFontRulesFromDisk();
 export const LOADED_FAKE_TEXT_RULES = loadFakeTextRulesFromDisk();
 export const LOADED_VISION_AUDIT_POLICY = loadVisionAuditPolicyFromDisk();
+function requireRule(ok, ctx) {
+    if (!ok)
+        throw new Error(`RULES_LOAD_ERROR(${ctx}): invalid semantic rule`);
+}
+function semanticHeader(json) {
+    const updatedAt = asNonEmptyString(json.updatedAt, 'updatedAt');
+    requireRule(json.schemaVersion === '2.2.0' && /^\d{4}-\d{2}-\d{2}$/.test(updatedAt)
+        && Number.isFinite(Date.parse(updatedAt)) && new Date(updatedAt).toISOString().startsWith(updatedAt), 'version/date');
+    return { schemaVersion: json.schemaVersion, updatedAt };
+}
+function pattern(value, key) {
+    const re = new RegExp(asNonEmptyString(value, key), 'iu');
+    requireRule(!re.test(''), key);
+    return Object.freeze(re);
+}
+const integer = asPositiveInt;
+function widths(value, key) {
+    requireRule(typeof value === 'number' && Number.isFinite(value) && value > 0, key);
+    return value;
+}
+function patterns(value, key) {
+    const list = asStringArray(value, key);
+    requireRule(list.length > 0, key);
+    return Object.freeze(list.map(s => pattern(s, key)));
+}
+function ratio(value, key) {
+    requireRule(typeof value === 'number' && value > 0 && value <= 1, key);
+    return value;
+}
+function parseDuty(value, isolation) {
+    const row = asRecord(value, 'module');
+    const code = asNonEmptyString(row.code, 'code');
+    requireRule(isolation ? code === 'X' : /^M(?:0[1-9]|1\d)$/.test(code), code);
+    return Object.freeze({
+        code: code,
+        name: asNonEmptyString(row.name, code),
+        description: asNonEmptyString(row.description, code),
+        positionPrior: row.positionPrior === 0 ? 0 : ratio(row.positionPrior, code),
+        textPattern: pattern(row.textPattern, code),
+        groupPattern: pattern(row.groupPattern, code),
+        visualWeight: integer(row.visualWeight, code),
+        structureWeight: integer(row.structureWeight, code),
+    });
+}
+export function loadModuleRulesFromDisk() {
+    const json = readRuleJson('module-rules.json');
+    requireRule(Array.isArray(json.modules) && json.modules.length === 19, 'modules');
+    const modules = Object.freeze(json.modules.map((row) => parseDuty(row, false)));
+    requireRule(new Set(modules.map(row => row.code)).size === 19, 'duplicate module');
+    const categoryGuardRaw = asRecord(json.categoryGuard, 'categoryGuard');
+    const categoryGuard = Object.freeze({
+        apparelPattern: pattern(categoryGuardRaw['apparelPattern'], 'apparelPattern'),
+        minConflictSources: integer(categoryGuardRaw['minConflictSources'], 'minConflictSources'),
+        minDistinctTerms: integer(categoryGuardRaw['minDistinctTerms'], 'minDistinctTerms'),
+        conflictToApparelRatio: integer(categoryGuardRaw['conflictToApparelRatio'], 'conflictToApparelRatio'),
+    });
+    const sharedComponentsRaw = asRecord(json.sharedComponents, 'sharedComponents');
+    const sharedComponents = Object.freeze({
+        navMinTerms: integer(sharedComponentsRaw['navMinTerms'], 'navMinTerms'),
+        navMinRows: integer(sharedComponentsRaw['navMinRows'], 'navMinRows'),
+        rowTolerancePx: integer(sharedComponentsRaw['rowTolerancePx'], 'rowTolerancePx'),
+        dividerMinWidthRatio: ratio(sharedComponentsRaw['dividerMinWidthRatio'], 'dividerMinWidthRatio'),
+        dividerMaxHeightRatio: ratio(sharedComponentsRaw['dividerMaxHeightRatio'], 'dividerMaxHeightRatio'),
+        backdropMinHeightWidths: integer(sharedComponentsRaw['backdropMinHeightWidths'], 'backdropMinHeightWidths'),
+        backdropPattern: pattern(sharedComponentsRaw['backdropPattern'], 'backdropPattern'),
+        longBackdropMinWidthRatio: ratio(sharedComponentsRaw.longBackdropMinWidthRatio, 'longBackdropMinWidthRatio'),
+        longBackdropMinHeightWidths: widths(sharedComponentsRaw.longBackdropMinHeightWidths, 'longBackdropMinHeightWidths'),
+        longBackdropMinCanvasRatio: ratio(sharedComponentsRaw.longBackdropMinCanvasRatio, 'longBackdropMinCanvasRatio'),
+        coveredBackdropMinHeightWidths: widths(sharedComponentsRaw.coveredBackdropMinHeightWidths, 'coveredBackdropMinHeightWidths'),
+        backdropMinTexts: integer(sharedComponentsRaw.backdropMinTexts, 'backdropMinTexts'),
+        backdropMinForegroundPositions: integer(sharedComponentsRaw.backdropMinForegroundPositions, 'backdropMinForegroundPositions'),
+    });
+    const visualRaw = asRecord(json.visual, 'visual');
+    const visual = Object.freeze({
+        sampleColumns: integer(visualRaw['sampleColumns'], 'sampleColumns'),
+        trimEdgeColumns: integer(visualRaw['trimEdgeColumns'], 'trimEdgeColumns'),
+        flatChannelRangeMax: integer(visualRaw['flatChannelRangeMax'], 'flatChannelRangeMax'),
+        minFlatBandHeightRatio: ratio(visualRaw['minFlatBandHeightRatio'], 'minFlatBandHeightRatio'),
+        minFlatBandHeightPx: integer(visualRaw['minFlatBandHeightPx'], 'minFlatBandHeightPx'),
+        jumpColumnRatioMin: ratio(visualRaw['jumpColumnRatioMin'], 'jumpColumnRatioMin'),
+        jumpChannelDiffMin: integer(visualRaw['jumpChannelDiffMin'], 'jumpChannelDiffMin'),
+        dedupeDistanceWidthRatio: ratio(visualRaw['dedupeDistanceWidthRatio'], 'dedupeDistanceWidthRatio'),
+    });
+    const dagRaw = asRecord(json.dag, 'dag');
+    requireRule(dagRaw.hardConflicts === 0, 'hardConflicts');
+    const dag = Object.freeze({
+        hardConflicts: dagRaw.hardConflicts,
+        topicWeight: integer(dagRaw['topicWeight'], 'topicWeight'),
+        associationPenalty: integer(dagRaw['associationPenalty'], 'associationPenalty'),
+        orphanPenalty: integer(dagRaw['orphanPenalty'], 'orphanPenalty'),
+        whitespaceWeight: integer(dagRaw['whitespaceWeight'], 'whitespaceWeight'),
+        anchorWindowWidthRatio: ratio(dagRaw['anchorWindowWidthRatio'], 'anchorWindowWidthRatio'),
+        minPhotoWidthRatio: ratio(dagRaw['minPhotoWidthRatio'], 'minPhotoWidthRatio'),
+        minPhotoHeightRatio: ratio(dagRaw['minPhotoHeightRatio'], 'minPhotoHeightRatio'),
+        mainPhotoWidthRatio: ratio(dagRaw['mainPhotoWidthRatio'], 'mainPhotoWidthRatio'),
+        headingMaxLength: integer(dagRaw['headingMaxLength'], 'headingMaxLength'),
+        subSliceThresholdPx: integer(dagRaw['subSliceThresholdPx'], 'subSliceThresholdPx'),
+        repeatAnchorMinWidths: widths(dagRaw.repeatAnchorMinWidths, 'repeatAnchorMinWidths'),
+        repeatCutMinWidths: widths(dagRaw.repeatCutMinWidths, 'repeatCutMinWidths'),
+    });
+    const structureRaw = asRecord(json.structure, 'structure');
+    const structure = Object.freeze({
+        cardMaxWidthRatio: ratio(structureRaw['cardMaxWidthRatio'], 'cardMaxWidthRatio'),
+        terminalPairMinTopRatio: ratio(structureRaw['terminalPairMinTopRatio'], 'terminalPairMinTopRatio'),
+        terminalPairMinWidthRatio: ratio(structureRaw['terminalPairMinWidthRatio'], 'terminalPairMinWidthRatio'),
+        terminalPairMaxWidthRatio: ratio(structureRaw['terminalPairMaxWidthRatio'], 'terminalPairMaxWidthRatio'),
+        repeatGalleryMin: integer(structureRaw['repeatGalleryMin'], 'repeatGalleryMin'),
+        tableGapRatio: ratio(structureRaw['tableGapRatio'], 'tableGapRatio'),
+        headingPattern: pattern(structureRaw['headingPattern'], 'headingPattern'),
+        protectedPattern: pattern(structureRaw['protectedPattern'], 'protectedPattern'),
+        colorRingMinItems: integer(structureRaw.colorRingMinItems, 'colorRingMinItems'),
+        ringRadiusRatio: ratio(structureRaw.ringRadiusRatio, 'ringRadiusRatio'),
+        scenePattern: pattern(structureRaw.scenePattern, 'scenePattern'),
+        sceneMinItems: integer(structureRaw.sceneMinItems, 'sceneMinItems'),
+        calloutPattern: pattern(structureRaw.calloutPattern, 'calloutPattern'),
+        calloutMinItems: integer(structureRaw.calloutMinItems, 'calloutMinItems'),
+        calloutBandWidths: integer(structureRaw.calloutBandWidths, 'calloutBandWidths'),
+        shortLabelMaxLength: integer(structureRaw.shortLabelMaxLength, 'shortLabelMaxLength'),
+        detailCaptionPattern: pattern(structureRaw.detailCaptionPattern, 'detailCaptionPattern'),
+        clusterWindowWidths: widths(structureRaw.clusterWindowWidths, 'clusterWindowWidths'),
+        sizeTermPattern: pattern(structureRaw.sizeTermPattern, 'sizeTermPattern'),
+        sizeMinTerms: integer(structureRaw.sizeMinTerms, 'sizeMinTerms'),
+        fittingPatterns: patterns(structureRaw.fittingPatterns, 'fittingPatterns'),
+        scaleTermPattern: pattern(structureRaw.scaleTermPattern, 'scaleTermPattern'),
+        scalePatterns: patterns(structureRaw.scalePatterns, 'scalePatterns'),
+        scaleMinGroups: integer(structureRaw.scaleMinGroups, 'scaleMinGroups'),
+        parameterPairPattern: pattern(structureRaw.parameterPairPattern, 'parameterPairPattern'),
+        detailPartPattern: pattern(structureRaw.detailPartPattern, 'detailPartPattern'),
+        colorMinItems: integer(structureRaw.colorMinItems, 'colorMinItems'),
+        thumbnailMinItems: integer(structureRaw.thumbnailMinItems, 'thumbnailMinItems'),
+        thumbnailMinSimilarity: ratio(structureRaw.thumbnailMinSimilarity, 'thumbnailMinSimilarity'),
+    });
+    requireRule(visual.trimEdgeColumns * 2 < visual.sampleColumns && visual.flatChannelRangeMax <= 255
+        && visual.jumpChannelDiffMin <= 255 && dag.hardConflicts === 0 && sharedComponents.navMinTerms >= 3
+        && structure.terminalPairMaxWidthRatio > structure.terminalPairMinWidthRatio
+        && dag.repeatCutMinWidths >= dag.repeatAnchorMinWidths
+        && structure.scaleMinGroups <= structure.scalePatterns.length, 'segmentation bounds');
+    return Object.freeze({
+        ...semanticHeader(json), modules, isolation: parseDuty(json.isolation, true),
+        categoryGuard, sharedComponents, visual, dag, structure
+    });
+}
+function subtype(value) {
+    const code = asNonEmptyString(value, 'subtype');
+    requireRule(/^(?:E(?:0[1-9]|1[0-8])|F(?:0[1-9]|10)|D(?:0[1-9]|1[0-3]))$/.test(code), code);
+    return code;
+}
+function parseSubtype(value) {
+    const row = asRecord(value, 'subtype');
+    const code = subtype(row.code);
+    const category = code.startsWith('E') ? 'EDITABLE' : code.startsWith('F') ? 'FIXED' : 'DELETABLE';
+    requireRule(row.class === category && row.reversible === (category === 'DELETABLE'), code);
+    return Object.freeze({
+        code, class: category, name: asNonEmptyString(row.name, code),
+        group: asNonEmptyString(row.group, code), constraint: asNonEmptyString(row.constraint, code),
+        pattern: pattern(row.pattern, code), reversible: asBoolean(row.reversible, code)
+    });
+}
+function keysMatch(row, keys, label) {
+    requireRule(Object.keys(row).length === keys.length && keys.every(key => Object.hasOwn(row, key)), label);
+}
+function scenario(value, external) {
+    const row = asRecord(value, 'scenario');
+    const codes = ['M15', 'M16', 'M17', 'watermark', 'disclaimer', 'M19', 'optionalEvidence'].map(k => subtype(row[k]));
+    requireRule(codes.join() === (external ? 'E09,E09,D05,D04,F01,E10,D08' : 'F10,F10,F10,F10,F10,E10,D08'), 'scenario');
+    const M18 = Object.freeze(asStringArray(row.M18, 'M18').map(subtype));
+    const conflicts = Object.freeze(asStringArray(row.conflicts, 'conflicts').map(subtype));
+    requireRule(M18.join() === 'D01,D02,D03' && conflicts.join() === 'D01,D02,D03,D04,D09', 'overrides');
+    return Object.freeze({
+        M15: codes[0], M16: codes[1], M17: codes[2], watermark: codes[3],
+        disclaimer: codes[4], M19: codes[5], optionalEvidence: codes[6], M18, conflicts
+    });
+}
+export function loadSemanticTaxonomyRulesFromDisk() {
+    const json = readRuleJson('semantic-taxonomy-rules.json');
+    requireRule(Array.isArray(json.subtypes) && json.subtypes.length === 41, 'subtypes');
+    const subtypes = Object.freeze(json.subtypes.map(parseSubtype));
+    requireRule(new Set(subtypes.map(row => row.code)).size === 41, 'duplicate subtype');
+    const defaults = asRecord(json.scenarioDefaults, 'scenarioDefaults');
+    const photoRules = asRecord(json.photoDefaults, 'photoDefaults');
+    keysMatch(photoRules, LOADED_MODULE_RULES.modules.map(m => m.code)
+        .filter(code => !['M15', 'M16', 'M17', 'M18'].includes(code)), 'photoDefaults');
+    const photoDefaults = {};
+    for (const [duty, value] of Object.entries(photoRules)) {
+        const code = subtype(value);
+        requireRule(code.startsWith('E') && (duty !== 'M19' || code === 'E10'), duty);
+        photoDefaults[duty] = code;
+    }
+    const ext = asRecord(defaults.EXTERNAL_REF_LINK_OR_IMAGE, 'external');
+    const options = asStringArray(ext.actionOptions, 'external options');
+    requireRule(ext.reviewStatus === 'PENDING_CONFIRM' && options.join() === 'REPLACE_WITH_OWN,REMOVE', 'external confirmation');
+    const scenarioDefaults = Object.freeze({
+        BRAND_OWN_PSD: scenario(defaults.BRAND_OWN_PSD, false),
+        EXTERNAL_REF_LINK_OR_IMAGE: Object.freeze({
+            ...scenario(ext, true), reviewStatus: ext.reviewStatus,
+            actionOptions: options
+        }),
+    });
+    const triggers = asRecord(json.pendingConfirmTriggers, 'triggers');
+    const reasons = ['CROSS_FIELD_FACT_CONFLICT',
+        'OWNERSHIP_OR_SCENARIO_UNKNOWN',
+        'CATEGORY_CONFLICT',
+        'REVEAL_HIDDEN_CONTENT_RISK',
+        'UNVERIFIED_CLEAN_BACKDROP',
+        'LOW_CONFIDENCE_AMBIGUITY'];
+    keysMatch(triggers, reasons, 'triggers');
+    for (const key of reasons)
+        asNonEmptyString(triggers[key], key);
+    const pre = asRecord(json.internalPreprocess, 'internalPreprocess');
+    const exclude = asStringArray(pre.exclude, 'exclude');
+    requireRule(exclude.join() === 'hidden,clippedOut,offCanvas,zeroArea,emptyPixels,emptyText'
+        && pre.detectRevealRisk === true, 'preprocess');
+    const internalPreprocess = Object.freeze({
+        exclude, detectRevealRisk: pre.detectRevealRisk,
+        revealGapPx: integer(pre.revealGapPx, 'revealGapPx'), revealPattern: pattern(pre.revealPattern, 'reveal'),
+        copySuffixPattern: pattern(pre.copySuffixPattern, 'copySuffix')
+    });
+    const map = asRecord(json.visionAuditRoleMapping, 'visionAuditRoleMapping');
+    const roles = asRecord(map.roles, 'roles');
+    const actions = asRecord(map.actions, 'actions');
+    keysMatch(roles, LOADED_VISION_AUDIT_POLICY.businessRoles, 'roles');
+    keysMatch(actions, LOADED_VISION_AUDIT_POLICY.recommendedActions, 'actions');
+    const roleMap = {};
+    for (const [key, value] of Object.entries(roles)) {
+        roleMap[key] = Object.freeze(asStringArray(value, key).map(subtype));
+        requireRule(roleMap[key].length > 0, key);
+    }
+    for (const value of Object.values(actions)) {
+        requireRule(['direct', 'protected', 'rebuild', 'replace'].includes(asNonEmptyString(value, 'operation')), 'operation');
+    }
+    const detectionRaw = asRecord(json.detection, 'detection');
+    const detection = Object.freeze({
+        disclaimer: pattern(detectionRaw['disclaimer'], 'disclaimer'),
+        watermark: pattern(detectionRaw['watermark'], 'watermark'),
+        brand: pattern(detectionRaw['brand'], 'brand'),
+        qrHint: pattern(detectionRaw['qrHint'], 'qrHint'),
+        qrMinPx: integer(detectionRaw['qrMinPx'], 'qrMinPx'),
+        qrMaxPx: integer(detectionRaw['qrMaxPx'], 'qrMaxPx'),
+        qrMinAspect: ratio(detectionRaw['qrMinAspect'], 'qrMinAspect'),
+        composition: pattern(detectionRaw['composition'], 'composition'),
+        compositionDelta: integer(detectionRaw['compositionDelta'], 'compositionDelta'),
+        repeatPattern: pattern(detectionRaw['repeatPattern'], 'repeatPattern'),
+        keyboardCluster: pattern(detectionRaw.keyboardCluster, 'keyboardCluster'),
+        englishPoemMinLetters: integer(detectionRaw['englishPoemMinLetters'], 'englishPoemMinLetters'),
+        localCategory: pattern(detectionRaw['localCategory'], 'localCategory'),
+        intimateApparel: pattern(detectionRaw['intimateApparel'], 'intimateApparel'),
+        parameterValue: pattern(detectionRaw['parameterValue'], 'parameterValue'),
+        priceNumber: pattern(detectionRaw['priceNumber'], 'priceNumber'),
+        priceProximityRatio: ratio(detectionRaw['priceProximityRatio'], 'priceProximityRatio'),
+        sequenceNumber: pattern(detectionRaw['sequenceNumber'], 'sequenceNumber'),
+        measurementSide: pattern(detectionRaw['measurementSide'], 'measurementSide'),
+        garmentPrint: pattern(detectionRaw['garmentPrint'], 'garmentPrint'),
+        measurementWithData: pattern(detectionRaw.measurementWithData, 'measurementWithData'),
+        noiseScanMaxChars: integer(detectionRaw.noiseScanMaxChars, 'noiseScanMaxChars'),
+        sizeCellPattern: pattern(detectionRaw.sizeCellPattern, 'sizeCellPattern'),
+        uniformSizeMinCells: integer(detectionRaw.uniformSizeMinCells, 'uniformSizeMinCells'),
+        uniformSizeWarning: asNonEmptyString(detectionRaw.uniformSizeWarning, 'uniformSizeWarning'),
+    });
+    requireRule(detection.qrMinPx <= detection.qrMaxPx && detection.compositionDelta <= 100, 'detection');
+    return Object.freeze({
+        ...semanticHeader(json), subtypes, scenarioDefaults, detection, internalPreprocess,
+        photoDefaults: Object.freeze(photoDefaults),
+        pendingConfirmTriggers: Object.freeze(triggers),
+        visionAuditRoleMapping: Object.freeze({
+            roles: Object.freeze(roleMap),
+            actions: Object.freeze(actions)
+        })
+    });
+}
+export const LOADED_MODULE_RULES = loadModuleRulesFromDisk();
+export const LOADED_SEMANTIC_TAXONOMY_RULES = loadSemanticTaxonomyRulesFromDisk();
+const bundle = createHash('sha256');
+requireRule(startupRules.size === 6, 'rule bundle');
+for (const name of [...startupRules.keys()].sort())
+    bundle.update(startupRules.get(name));
+startupRules = undefined;
+export const RULES_BUNDLE_SHA256 = bundle.digest('hex');
 //# sourceMappingURL=rules-loader.js.map

@@ -1,3 +1,5 @@
+import { buildSemanticManifest } from './semantic-classifier.js';
+import { extractVisualCutCandidates } from './module-segmenter.js';
 import crypto from 'node:crypto';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
@@ -2305,7 +2307,7 @@ function buildSpecialOrErrorResult(params) {
         visibilityUncertainCount: 0,
         hasParseDegraded: false,
     });
-    return {
+    const result = {
         schemaVersion: 'p02.v4',
         classificationStage: 'HEURISTIC_ANALYSIS_ONLY',
         inspectedAt: new Date().toISOString(),
@@ -2336,6 +2338,8 @@ function buildSpecialOrErrorResult(params) {
         fontAudit,
         bucketCOcrSweep,
     };
+    result.semanticManifest = buildSemanticManifest(result, params.semantic);
+    return result;
 }
 function makeVirtualCompositeRelation(canvasWidth, canvasHeight) {
     const fullBox = {
@@ -3278,6 +3282,10 @@ function analyzeParsedPsd(psd, header, sourceDigest, parseDiagnostics, rawEngine
     let compositeOverBudget = false;
     let compositeBudgetLossRecorded = false;
     let cachedCompositeImg = null;
+    function visualCandidates() {
+        const img = cachedCompositeImg ?? psd.imageData;
+        return extractVisualCutCandidates(img?.data, canvasWidth, canvasHeight);
+    }
     const headRes = checkCompositeCompressionHeader(psd, {
         width: canvasWidth,
         height: canvasHeight,
@@ -3830,6 +3838,7 @@ function analyzeParsedPsd(psd, header, sourceDigest, parseDiagnostics, rawEngine
         }
         layerStats.bucketCCount = bucketC.length;
         return {
+            visualCandidates: visualCandidates(),
             rasterCoverage: compOutcome.rasterCoverage,
             parseError: compOutcome.parseError,
             layerStats,
@@ -6844,6 +6853,7 @@ function analyzeParsedPsd(psd, header, sourceDigest, parseDiagnostics, rawEngine
     layerStats.bucketBCount = bucketB.length;
     layerStats.bucketCCount = bucketC.length;
     return {
+        visualCandidates: visualCandidates(),
         rasterCoverage: finalRasterCoverage,
         parseError: null,
         layerStats,
@@ -6970,7 +6980,9 @@ function snapshotInspectOptions(options) {
             error: adapterPropError,
         }
         : snapshotOcrAdapterSafe(rawAdapter);
+    const tenantBrandNames = options.tenantBrandNames;
     return {
+        semantic: { sourceScenario: options.sourceScenario, tenantBrandNames: tenantBrandNames?.slice() },
         relativePath: options.relativePath,
         sampleRole: options.sampleRole,
         ocrAdapter: snappedAdapter.adapter,
@@ -7041,6 +7053,7 @@ async function inspectPsdBufferInternal(bytes, meta, snapped, digestKind, starte
             .update(`${meta.filePath}:${bytes.byteLength}:BUFFER_TOO_LARGE`)
             .digest('hex');
         return buildSpecialOrErrorResult({
+            semantic: snapped.semantic,
             startedAtMs,
             meta,
             sourceDigest: sizeDigest,
@@ -7058,6 +7071,7 @@ async function inspectPsdBufferInternal(bytes, meta, snapped, digestKind, starte
     const header = readPsdHeaderFromBytes(bytes);
     if (!header.valid) {
         return buildSpecialOrErrorResult({
+            semantic: snapped.semantic,
             startedAtMs,
             meta,
             sourceDigest,
@@ -7074,6 +7088,7 @@ async function inspectPsdBufferInternal(bytes, meta, snapped, digestKind, starte
     const specialReason = getSpecialFormatReason(header);
     if (specialReason) {
         return buildSpecialOrErrorResult({
+            semantic: snapped.semantic,
             startedAtMs,
             meta,
             sourceDigest,
@@ -7111,6 +7126,7 @@ async function inspectPsdBufferInternal(bytes, meta, snapped, digestKind, starte
     catch (err) {
         const message = safeFormatDiagnosticValue(err);
         return buildSpecialOrErrorResult({
+            semantic: snapped.semantic,
             startedAtMs,
             meta,
             sourceDigest,
@@ -7130,6 +7146,7 @@ async function inspectPsdBufferInternal(bytes, meta, snapped, digestKind, starte
     });
     if (analysis.rasterCoverage === 'UNREADABLE' && analysis.parseError) {
         return buildSpecialOrErrorResult({
+            semantic: snapped.semantic,
             startedAtMs,
             meta,
             sourceDigest,
@@ -7384,7 +7401,7 @@ async function inspectPsdBufferInternal(bytes, meta, snapped, digestKind, starte
         visibilityUncertainCount: analysis.visibilityUncertainCount,
         hasParseDegraded: analysis.hasParseDegraded,
     });
-    return {
+    const result = {
         schemaVersion: 'p02.v4',
         classificationStage: 'HEURISTIC_ANALYSIS_ONLY',
         inspectedAt: new Date().toISOString(),
@@ -7415,6 +7432,8 @@ async function inspectPsdBufferInternal(bytes, meta, snapped, digestKind, starte
         fontAudit,
         bucketCOcrSweep,
     };
+    result.semanticManifest = buildSemanticManifest(result, { ...snapped.semantic, visualCandidates: analysis.visualCandidates });
+    return result;
 }
 /**
  * 内存缓冲区解析入口（与 inspectPsdFile 共享一致的字节大小上限、单次只读选项快照及异常安全格式化，digestKind 诚实标为 BUFFER_CONTENT_SHA256）。
@@ -7458,6 +7477,7 @@ export async function inspectPsdFile(psdPath, options = {}) {
         }
         if (!header.valid) {
             return buildSpecialOrErrorResult({
+                semantic: snapped.semantic,
                 startedAtMs,
                 meta,
                 sourceDigest: fileDigest,
@@ -7472,6 +7492,7 @@ export async function inspectPsdFile(psdPath, options = {}) {
             });
         }
         return buildSpecialOrErrorResult({
+            semantic: snapped.semantic,
             startedAtMs,
             meta,
             sourceDigest: fileDigest,
@@ -7491,6 +7512,7 @@ export async function inspectPsdFile(psdPath, options = {}) {
             .update(`${psdPath}:${stat.size}:FILE_TOO_LARGE`)
             .digest('hex');
         return buildSpecialOrErrorResult({
+            semantic: snapped.semantic,
             startedAtMs,
             meta,
             sourceDigest: sizeDigest,
