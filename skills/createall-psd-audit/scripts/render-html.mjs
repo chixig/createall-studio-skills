@@ -398,9 +398,63 @@ export function buildVisualReviewHtml(payload) {
   .panel-body { padding: 12px 13px 18px; min-width: 0; max-width: 100%; }
 
   .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 10px; }
-  .kpi { border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; background: #f8fafc; min-width: 0; }
+  .kpi {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 8px;
+    background: #f8fafc;
+    min-width: 0;
+    cursor: pointer;
+    transition: border-color .12s ease, background-color .12s ease;
+  }
+  .kpi:hover { border-color: #93c5fd; background: #eff6ff; }
+  .kpi.active { border-color: #0f172a; background: #fff; box-shadow: 0 0 0 1px #0f172a; }
   .kpi .k { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kpi .v { font-size: 15px; font-weight: 800; margin-top: 1px; }
+
+  .list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 8px 0 7px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .list-header b { font-size: 12px; color: var(--ink); }
+  .item-list-card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 9px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    background: #fff;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .item-list-card:hover { border-color: #93c5fd; background: #f8fbff; }
+  .item-list-card.active { border-color: #0f172a; background: #f8fafc; box-shadow: 0 0 0 1px #0f172a; }
+  .item-list-card.pending { border-left: 3px solid var(--amber); }
+  .item-list-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .item-idx { font-size: 10px; font-weight: 800; color: var(--muted); }
+  .item-list-title { font-size: 12px; font-weight: 700; color: var(--ink); margin-top: 3px; line-height: 1.35; }
+  .item-list-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .item-list-reason { font-size: 11px; color: #b45309; margin-top: 3px; background: #fffbeb; border-radius: 5px; padding: 2px 6px; display: inline-block; }
+
+  .detail-nav-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    border: 1px solid var(--line);
+    background: #f8fafc;
+    border-radius: 8px;
+    padding: 6px 8px;
+    margin-bottom: 9px;
+  }
+  .detail-nav-group { display: inline-flex; align-items: center; gap: 5px; }
+  .nav-counter { font-size: 11px; font-weight: 700; color: var(--muted); padding: 0 3px; white-space: nowrap; }
 
   .overlap-bar {
     border: 1px solid #cbd5e1;
@@ -696,6 +750,7 @@ const STORAGE_KEY = 'createall_psd_audit_v2_' + DATA.title + '_' + DATA.canvasWi
 const STATE = {
   scenario: 'BRAND_OWN_PSD',
   tab: 'modules',
+  listFilter: null,
   zoomWidth: 560,
   showModules: DATA.hasSemantic,
   filters: DATA.hasSemantic
@@ -707,6 +762,40 @@ const STATE = {
   checks: {},
   badCases: {},
 };
+
+const PENDING_REASON_LABELS = {
+  LOW_CONFIDENCE_AMBIGUITY: '需人工复核（系统把握不足或归属有歧义）',
+  OWNERSHIP_OR_SCENARIO_UNKNOWN: '归属/场景待确认（请确认保留、替换或移除）',
+  UNVERIFIED_CLEAN_BACKDROP: '未核实底图是否干净（删改前请确认底图）',
+  CROSS_FIELD_FACT_CONFLICT: '跨区域事实冲突（请核对成分/品牌信息）',
+  CATEGORY_CONFLICT: '品类冲突（与整页服装品类不一致）',
+  REVEAL_HIDDEN_CONTENT_RISK: '删改可能露出底层隐藏旧内容',
+};
+
+function formatPendingReason(code) {
+  return PENDING_REASON_LABELS[code] || code;
+}
+
+const LIST_FILTER_TITLES = {
+  pending: '待确认清单',
+  text: '可编辑·文字',
+  photo: '可编辑·图片',
+  dyn: '可编辑·动态',
+  fixedAll: '固定（含底图）',
+  del: '建议移除',
+};
+
+function getItemsForListFilter(filterKey) {
+  if (!filterKey) return [];
+  return ALL_ITEMS.filter((it) => {
+    if (filterKey === 'pending') return it.pending;
+    if (filterKey === 'fixedAll') return it.cat === 'fix' || it.cat === 'bg';
+    return it.cat === filterKey;
+  }).sort((a, b) => {
+    if (a.bbox.top !== b.bbox.top) return a.bbox.top - b.bbox.top;
+    return a.bbox.left - b.bbox.left;
+  });
+}
 
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
@@ -828,7 +917,7 @@ let ITEM_BY_ID = new Map(ALL_ITEMS.map((it) => [it.id, it]));
 
 function isItemVisible(it) {
   if (!DATA.hasSemantic) return Boolean(STATE.filters[it.cat]);
-  if (STATE.filters.onlyPending && !it.pending) return false;
+  if (STATE.filters.onlyPending) return Boolean(it.pending);
   return Boolean(STATE.filters[it.cat]);
 }
 
@@ -929,7 +1018,16 @@ function renderToolbar() {
 
   el.querySelectorAll('input[data-filter]').forEach((inp) => {
     inp.addEventListener('change', () => {
-      STATE.filters[inp.dataset.filter] = inp.checked;
+      const key = inp.dataset.filter;
+      STATE.filters[key] = inp.checked;
+      if (key === 'onlyPending') {
+        if (inp.checked) {
+          STATE.listFilter = 'pending';
+          STATE.tab = 'modules';
+        } else if (STATE.listFilter === 'pending') {
+          STATE.listFilter = null;
+        }
+      }
       renderAll();
     });
   });
@@ -947,6 +1045,10 @@ function renderToolbar() {
       ITEM_BY_ID = new Map(ALL_ITEMS.map((it) => [it.id, it]));
       if (STATE.selectedId && !ITEM_BY_ID.has(STATE.selectedId)) STATE.selectedId = null;
       STATE.overlapIds = [];
+      if (STATE.listFilter === 'pending') {
+        const hasP = ALL_ITEMS.some((it) => it.pending);
+        if (!hasP) STATE.listFilter = null;
+      }
       renderAll();
     });
   });
@@ -964,6 +1066,7 @@ function renderToolbar() {
       STATE.filters = DATA.hasSemantic
         ? { text: true, photo: true, dyn: true, fix: false, bg: false, del: true, onlyPending: false }
         : { a: true, b: false, cSlot: true, cKeep: true, cRebuild: true, cClean: true, cRaw: true };
+      STATE.listFilter = null;
       renderAll();
     });
   }
@@ -1121,15 +1224,42 @@ function renderModulesTab() {
   const sc = getActiveScenarioData();
   const sm = sc.summary || {};
   const counts = countByCat();
+  const lf = STATE.listFilter;
   const header =
     '<div class="kpi-grid">' +
-      '<div class="kpi"><div class="k">可编辑·文字</div><div class="v" style="color:var(--blue)">' + (counts.text || 0) + '</div></div>' +
-      '<div class="kpi"><div class="k">可编辑·图片</div><div class="v" style="color:var(--green)">' + (counts.photo || 0) + '</div></div>' +
-      '<div class="kpi"><div class="k">可编辑·动态</div><div class="v" style="color:var(--orange)">' + (counts.dyn || 0) + '</div></div>' +
-      '<div class="kpi"><div class="k">固定（含底图）</div><div class="v" style="color:var(--slate)">' + (sm.FIXED ?? ((counts.fix || 0) + (counts.bg || 0))) + '</div></div>' +
-      '<div class="kpi"><div class="k">建议移除</div><div class="v" style="color:var(--red)">' + (counts.del || 0) + '</div></div>' +
-      '<div class="kpi"><div class="k">待确认</div><div class="v" style="color:var(--amber)">' + (sm.pendingConfirm ?? (counts.pending || 0)) + '</div></div>' +
+      '<div class="kpi ' + (lf === 'text' ? 'active' : '') + '" data-kpi-filter="text" title="点击查看文字列表"><div class="k">可编辑·文字</div><div class="v" style="color:var(--blue)">' + (counts.text || 0) + '</div></div>' +
+      '<div class="kpi ' + (lf === 'photo' ? 'active' : '') + '" data-kpi-filter="photo" title="点击查看图片列表"><div class="k">可编辑·图片</div><div class="v" style="color:var(--green)">' + (counts.photo || 0) + '</div></div>' +
+      '<div class="kpi ' + (lf === 'dyn' ? 'active' : '') + '" data-kpi-filter="dyn" title="点击查看动态列表"><div class="k">可编辑·动态</div><div class="v" style="color:var(--orange)">' + (counts.dyn || 0) + '</div></div>' +
+      '<div class="kpi ' + (lf === 'fixedAll' ? 'active' : '') + '" data-kpi-filter="fixedAll" title="点击查看固定列表"><div class="k">固定（含底图）</div><div class="v" style="color:var(--slate)">' + (sm.FIXED ?? ((counts.fix || 0) + (counts.bg || 0))) + '</div></div>' +
+      '<div class="kpi ' + (lf === 'del' ? 'active' : '') + '" data-kpi-filter="del" title="点击查看建议移除列表"><div class="k">建议移除</div><div class="v" style="color:var(--red)">' + (counts.del || 0) + '</div></div>' +
+      '<div class="kpi ' + (lf === 'pending' ? 'active' : '') + '" data-kpi-filter="pending" title="点击查看全部待确认项"><div class="k">待确认</div><div class="v" style="color:var(--amber)">' + (sm.pendingConfirm ?? (counts.pending || 0)) + '</div></div>' +
     '</div>';
+
+  if (lf) {
+    const listItems = getItemsForListFilter(lf);
+    const listTitle = (LIST_FILTER_TITLES[lf] || lf) + '（' + listItems.length + ' 项）';
+    const listHtml = listItems.map((it, idx) => {
+      const o = it.raw || {};
+      const isWarn = it.cat === 'photo' && Boolean(o.visionWarning);
+      const modText = it.module ? (it.module.duty + ' ' + it.module.dutyName) : (o.ownerModuleId || '-');
+      const reasonLabels = (o.pendingReasons || []).map(formatPendingReason);
+      return '<div class="item-list-card ' + (it.pending ? 'pending' : '') + (it.id === STATE.selectedId ? ' active' : '') + '" data-list-item-id="' + esc(it.id) + '">' +
+        '<div class="item-list-head">' +
+          '<span class="item-idx">#' + (idx + 1) + '</span>' +
+          '<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">' +
+            badgeForCat(it.cat, isWarn) +
+            '<code>' + esc(o.subtype || '') + '</code>' +
+          '</div>' +
+        '</div>' +
+        '<div class="item-list-title">' + esc(o.label || it.label) + ' · ' + esc(it.shortTitle) + '</div>' +
+        '<div class="item-list-meta">' + esc(modText) + ' · Y ' + it.bbox.top + '–' + it.bbox.bottom + 'px (' + it.bbox.width + '×' + it.bbox.height + ')</div>' +
+        (reasonLabels.length ? '<div class="item-list-reason">' + esc(reasonLabels.join('；')) + '</div>' : '') +
+      '</div>';
+    }).join('');
+    return header +
+      '<div class="list-header"><b>' + esc(listTitle) + '</b><button class="btn btn-sm" id="btnCloseListFilter">返回模块大纲</button></div>' +
+      (listHtml || '<div class="empty-state">当前分类下没有对象。</div>');
+  }
 
   const cards = (sc.modules || []).map((m) => {
     const isPending = m.reviewStatus === 'PENDING_CONFIRM';
@@ -1151,7 +1281,7 @@ function renderModulesTab() {
     '</div>';
   }).join('');
 
-  return header + '<div class="section-title">模块大纲（点击定位到画布）</div>' + (cards || '<div class="empty-state">无模块数据</div>');
+  return header + '<div class="section-title">模块大纲（点击定位到画布；点上方数字卡片看明细清单）</div>' + (cards || '<div class="empty-state">无模块数据</div>');
 }
 
 function renderMatchedVisionSection(nodeIds, legacySlice) {
@@ -1227,6 +1357,23 @@ function renderBadCaseEditor(it) {
 }
 
 function renderDetailTab() {
+  let navHtml = '';
+  if (STATE.listFilter) {
+    const listItems = getItemsForListFilter(STATE.listFilter);
+    const curIdx = listItems.findIndex((x) => x.id === STATE.selectedId);
+    const title = (LIST_FILTER_TITLES[STATE.listFilter] || STATE.listFilter) + '（' + listItems.length + '）';
+    navHtml = '<div class="detail-nav-bar">' +
+      '<button class="btn btn-sm" id="btnBackToList">← 返回' + esc(title) + '</button>' +
+      (curIdx >= 0
+        ? '<div class="detail-nav-group">' +
+            '<button class="btn btn-sm" id="btnPrevListItem" ' + (curIdx <= 0 ? 'disabled' : '') + '>上一项</button>' +
+            '<span class="nav-counter">' + (curIdx + 1) + ' / ' + listItems.length + '</span>' +
+            '<button class="btn btn-sm" id="btnNextListItem" ' + (curIdx >= listItems.length - 1 ? 'disabled' : '') + '>下一项</button>' +
+          '</div>'
+        : '') +
+    '</div>';
+  }
+
   let overlapHtml = '';
   if (STATE.overlapIds.length > 1) {
     const pills = STATE.overlapIds.map((oid) => {
@@ -1241,14 +1388,14 @@ function renderDetailTab() {
 
   const it = STATE.selectedId ? ITEM_BY_ID.get(STATE.selectedId) : null;
   if (!it) {
-    return overlapHtml + '<div class="empty-state">点击左侧画布任意方框查看业务分类、图层来源与视觉扫雷结果。</div>';
+    return navHtml + overlapHtml + '<div class="empty-state">点击左侧画布任意方框查看业务分类、图层来源与视觉扫雷结果。</div>';
   }
 
   if (it.mode === 'SEMANTIC') {
     const o = it.raw;
     const isWarn = it.cat === 'photo' && Boolean(o.visionWarning);
     const vClass = isWarn ? 'v-photo-warn' : ('v-' + (it.cat === 'bg' ? 'fix' : it.cat));
-    const pendingText = (o.pendingReasons || []).join('、');
+    const pendingText = (o.pendingReasons || []).map(formatPendingReason).join('；');
     const techHtml =
       '<details class="tech-box"><summary>技术来源与底层图层信息（默认折叠）</summary>' +
       '<table class="kv-table" style="margin-top:6px">' +
@@ -1262,7 +1409,7 @@ function renderDetailTab() {
         '<tr><th>像素坐标</th><td>[' + o.bbox.left + ', ' + o.bbox.top + ', ' + o.bbox.right + ', ' + o.bbox.bottom + '] (' + o.bbox.width + '×' + o.bbox.height + 'px)</td></tr>' +
       '</table></details>';
 
-    return overlapHtml +
+    return navHtml + overlapHtml +
       '<div class="verdict-box ' + vClass + '">' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px">' +
           badgeForCat(it.cat, isWarn) +
@@ -1372,6 +1519,62 @@ function renderSidebar() {
   else if (STATE.tab === 'audit') body.innerHTML = renderAuditTab();
   else body.innerHTML = renderSlicesTab();
 
+  body.querySelectorAll('[data-kpi-filter]').forEach((card) => {
+    card.addEventListener('click', () => {
+      const k = card.dataset.kpiFilter;
+      STATE.listFilter = STATE.listFilter === k ? null : k;
+      if (k === 'pending' && STATE.listFilter === 'pending') {
+        STATE.filters.onlyPending = true;
+      } else if (STATE.filters.onlyPending && STATE.listFilter !== 'pending') {
+        STATE.filters.onlyPending = false;
+      }
+      renderAll();
+    });
+  });
+  const closeListBtn = document.getElementById('btnCloseListFilter');
+  if (closeListBtn) {
+    closeListBtn.addEventListener('click', () => {
+      STATE.listFilter = null;
+      if (STATE.filters.onlyPending) STATE.filters.onlyPending = false;
+      renderAll();
+    });
+  }
+  body.querySelectorAll('[data-list-item-id]').forEach((card) => {
+    card.addEventListener('click', () => {
+      const targetId = card.dataset.listItemId;
+      const target = ITEM_BY_ID.get(targetId);
+      if (!target) return;
+      selectObject(targetId, [targetId]);
+      scrollToY((target.bbox.top + target.bbox.bottom) / 2);
+    });
+  });
+  const backToListBtn = document.getElementById('btnBackToList');
+  if (backToListBtn) {
+    backToListBtn.addEventListener('click', () => {
+      STATE.tab = 'modules';
+      renderSidebar();
+    });
+  }
+  const prevBtn = document.getElementById('btnPrevListItem');
+  const nextBtn = document.getElementById('btnNextListItem');
+  if (STATE.listFilter && (prevBtn || nextBtn)) {
+    const listItems = getItemsForListFilter(STATE.listFilter);
+    const curIdx = listItems.findIndex((x) => x.id === STATE.selectedId);
+    if (prevBtn && curIdx > 0) {
+      prevBtn.addEventListener('click', () => {
+        const it = listItems[curIdx - 1];
+        selectObject(it.id, [it.id]);
+        scrollToY((it.bbox.top + it.bbox.bottom) / 2);
+      });
+    }
+    if (nextBtn && curIdx >= 0 && curIdx < listItems.length - 1) {
+      nextBtn.addEventListener('click', () => {
+        const it = listItems[curIdx + 1];
+        selectObject(it.id, [it.id]);
+        scrollToY((it.bbox.top + it.bbox.bottom) / 2);
+      });
+    }
+  }
   body.querySelectorAll('[data-jump-y]').forEach((el) => {
     el.addEventListener('click', () => scrollToY(Number(el.dataset.jumpY) || 0));
   });
