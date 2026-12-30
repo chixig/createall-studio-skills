@@ -439,7 +439,53 @@ export function buildVisualReviewHtml(payload) {
   .item-idx { font-size: 10px; font-weight: 800; color: var(--muted); }
   .item-list-title { font-size: 12px; font-weight: 700; color: var(--ink); margin-top: 3px; line-height: 1.35; }
   .item-list-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .item-list-reason { font-size: 11px; color: #b45309; margin-top: 3px; background: #fffbeb; border-radius: 5px; padding: 2px 6px; display: inline-block; }
+  .item-list-reason { font-size: 11px; color: #92400e; margin-top: 4px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 5px; padding: 3px 7px; display: block; line-height: 1.4; }
+  .confirm-card {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-left: 3px solid #d97706;
+    border-radius: 8px;
+    padding: 9px 10px;
+    margin: 0 0 10px;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .confirm-card-title { font-size: 12px; font-weight: 800; color: #92400e; margin-bottom: 5px; }
+  .confirm-row { color: #78350f; margin-bottom: 4px; }
+  .confirm-k { font-weight: 700; color: #92400e; }
+  .confirm-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; align-items: center; }
+  .action-chip {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #fff;
+    border: 1px solid #fcd34d;
+    color: #92400e;
+  }
+  .action-chip-plain {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    margin: 0 4px 2px 0;
+  }
+  .mod-pending-note {
+    font-size: 11px;
+    color: #92400e;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 5px;
+    padding: 3px 6px;
+    margin-top: 5px;
+    line-height: 1.4;
+  }
 
   .detail-nav-bar {
     display: flex;
@@ -763,17 +809,191 @@ const STATE = {
   badCases: {},
 };
 
-const PENDING_REASON_LABELS = {
-  LOW_CONFIDENCE_AMBIGUITY: '需人工复核（系统把握不足或归属有歧义）',
-  OWNERSHIP_OR_SCENARIO_UNKNOWN: '归属/场景待确认（请确认保留、替换或移除）',
-  UNVERIFIED_CLEAN_BACKDROP: '未核实底图是否干净（删改前请确认底图）',
-  CROSS_FIELD_FACT_CONFLICT: '跨区域事实冲突（请核对成分/品牌信息）',
-  CATEGORY_CONFLICT: '品类冲突（与整页服装品类不一致）',
-  REVEAL_HIDDEN_CONTENT_RISK: '删改可能露出底层隐藏旧内容',
+const ACTION_OPTION_LABELS = {
+  KEEP: '保留原样',
+  REPLACE_WITH_OWN: '替换为我方新内容',
+  REMOVE: '确认移除',
+  REBUILD: '按新商品数据重建',
+  UPLOAD_EVIDENCE: '上传新款真实凭证',
+  CONFIRM_CATEGORY: '先确认商品品类',
 };
 
-function formatPendingReason(code) {
-  return PENDING_REASON_LABELS[code] || code;
+function formatActionOption(code) {
+  return ACTION_OPTION_LABELS[code] || code;
+}
+
+const DELETABLE_CONFIRM_GUIDE = {
+  D01: {
+    why: '检测到疑似历史价格、折扣或大促词（如 ¥/原价/到手价/满减/双11/618）',
+    ask: '请确认这是否为需要移除的旧促销/旧价格；若当前活动仍有效且要改为动态配置，请改归可编辑。',
+    shortPrompt: '确认是否移除旧价格/旧促销？',
+  },
+  D02: {
+    why: '检测到疑似失效活动日期或过季年份信息',
+    ask: '请确认是否删除旧日期/旧季信息；若需跟随新款展示新日期，请改为保留并改写。',
+    shortPrompt: '确认是否移除过季日期/旧活动？',
+  },
+  D03: {
+    why: '检测到疑似旧店网址、搜店框、二维码或导流跳转按钮',
+    ask: '请确认是否移除旧店铺导流元素；若是你当前要保留使用的店铺入口，请改为替换成我方链接/二维码。',
+    shortPrompt: '确认是否移除旧店链接/二维码/搜店框？',
+  },
+  D04: {
+    why: '检测到疑似异品牌名称或旧店铺署名/水印',
+    ask: '请确认是否移除或替换为我方品牌标识（切勿直接沿用未授权品牌署名）。',
+    shortPrompt: '确认是否移除或替换异品牌/旧店署名？',
+  },
+  D05: {
+    why: '检测到物流、发货、发票、退换或售后保障说明',
+    ask: '请确认该售后/履约说明是否适用于你的当前店铺；不适用请移除，适用请保留或改写为我方规则。',
+    shortPrompt: '确认售后/物流说明保留、改写还是移除？',
+  },
+  D06: {
+    why: '检测到疑似旧店评分、好评率或绝对化/无来源倍数承诺',
+    ask: '请确认是否移除无来源宣称（有合规风险）；如有真实证据来源，请核实后再保留。',
+    shortPrompt: '确认是否移除无来源信誉/绝对化主张？',
+  },
+  D07: {
+    why: '检测到疑似无关关联商品、旧加购卡或赠礼承诺',
+    ask: '请确认当前新款是否仍随售/赠礼；否则请移除。',
+    shortPrompt: '确认是否移除旧关联商品/赠礼承诺？',
+  },
+  D08: {
+    why: '检测到疑似旧款吊牌、洗标或质检凭证',
+    ask: '请确认是否移除旧款凭证；如该模板位置需要展示证明，请改归「标识与证明图」并上传新款真件。',
+    shortPrompt: '确认是否移除旧款凭证（或上传新款真件）？',
+  },
+  D09: {
+    why: '检测到疑似模板占位、机械重复、截断拷贝或英文粘连文案',
+    ask: '请确认是否直接移除这段占位/重复脏字；若它实际上是你要保留改写的卖点位置，请改为保留并重写。',
+    shortPrompt: '确认是否删除这段疑似重复/占位脏字？',
+  },
+  D10: {
+    why: '检测到疑似错套栏目或与画面内容矛盾的图注',
+    ask: '请确认是否移除该错误图注，或改写为与画面匹配的正确文案。',
+    shortPrompt: '确认是否移除或改写疑似错套图注？',
+  },
+  D11: {
+    why: '检测到疑似多余的重复副本图层',
+    ask: '请确认该副本是否无额外布局/视角用途，确认无用后即可移除。',
+    shortPrompt: '确认是否移除多余重复副本？',
+  },
+  D12: {
+    why: '检测到疑似与整页主品类不符的无关段落',
+    ask: '请先确认商品品类，再决定移除该段无关内容还是保留改写。',
+    shortPrompt: '确认是否移除与当前品类不符的段落？',
+  },
+  D13: {
+    why: '检测到疑似把旧促销/旧服务/旧凭证烧死在图里的合成块',
+    ask: '无法单独去字，请确认是否整块撤下或替换为干净新图。',
+    shortPrompt: '确认是否整块撤下/替换旧合成块？',
+  },
+};
+
+function describeModulePendingReason(m) {
+  const conf = Number(m?.confidence ?? 0).toFixed(2);
+  const ev = Array.isArray(m?.evidence) && m.evidence.length ? m.evidence.join(' / ') : '无明显锚点';
+  if (Array.isArray(m?.pendingReasons) && m.pendingReasons.includes('CATEGORY_CONFLICT')) {
+    return '待确认：检测到疑似跨品类内容冲突（依据：' + ev + '），请先核对本页真实商品品类。';
+  }
+  return '待确认：缺少明确栏目标题（仅按「' + ev + '」，置信度 ' + conf + '），请确认该模块边界与职责归属。';
+}
+
+function describePendingConfirmation(it) {
+  const o = it.raw || {};
+  const reasons = Array.isArray(o.pendingReasons) ? o.pendingReasons : [];
+  if (!reasons.length && o.reviewStatus !== 'PENDING_CONFIRM') return null;
+
+  const isExternal = STATE.scenario === 'EXTERNAL_REF_LINK_OR_IMAGE';
+  const mod = it.module || null;
+  const modLabel = mod ? (mod.duty + ' ' + mod.dutyName) : (o.ownerModuleId || '当前模块');
+  const modConf = mod ? Number(mod.confidence ?? 0) : 1;
+  const modEv = mod && Array.isArray(mod.evidence) && mod.evidence.length ? mod.evidence.join(' / ') : '默认位置推断';
+  const subtype = String(o.subtype || '');
+  const label = o.label || subtype;
+  const isPhoto = o.class === 'EDITABLE' && /^E0[4-8]$/.test(subtype);
+  const whyParts = [];
+  const askParts = [];
+  let shortPrompt = '';
+
+  if (o.class === 'DELETABLE' && DELETABLE_CONFIRM_GUIDE[subtype]) {
+    const g = DELETABLE_CONFIRM_GUIDE[subtype];
+    whyParts.push(g.why + (o.textPreview ? '（当前内容：' + String(o.textPreview).slice(0, 32).replace(/\s+/g, ' ') + '）' : ''));
+    askParts.push(g.ask);
+    shortPrompt = g.shortPrompt;
+  }
+
+  for (const code of reasons) {
+    if (code === 'LOW_CONFIDENCE_AMBIGUITY') {
+      if (o.class === 'DELETABLE') {
+        if (!whyParts.length) {
+          whyParts.push('系统判为建议移除（' + label + '），删除前需人工复核避免误删。');
+          askParts.push('请确认是否移除该元素，还是保留并改写。');
+          shortPrompt = '确认是否移除该元素？';
+        }
+      } else if (isPhoto && mod && modConf < 0.6) {
+        whyParts.push('所属模块「' + modLabel + '」缺少明确栏目标题（仅按「' + modEv + '」，置信度 ' + modConf.toFixed(2) + '），系统暂按默认规则把此图归为「' + label + '（' + subtype + '）」。');
+        askParts.push('① 确认它是否为随新款一起替换的可换图槽（而非固定装饰/衬条）；② 若是图槽，归为「' + label + '」是否准确，还是应改归模特上身图/独立商品图/固定装饰。');
+        shortPrompt = '确认：是否可换图槽？归为「' + label + '」是否准确？';
+      } else if (subtype === 'E13') {
+        whyParts.push('检测到尺码表单元格数值疑似全同占位，或尺码结构不够明确。');
+        askParts.push('请核对真实尺码数值，确认是否按新商品尺码表整体重建。');
+        shortPrompt = '确认是否按真实 SKU 尺码数据重建？';
+      } else {
+        whyParts.push('当前区域「' + modLabel + '」依据不足（置信度 ' + modConf.toFixed(2) + '），系统对「' + label + '（' + subtype + '）」的归类把握不够高。');
+        askParts.push('请确认它当前归为「' + label + '（' + subtype + '）」是否准确，以及换新款时应保留、替换还是移除。');
+        shortPrompt = '确认「' + label + '」分类是否准确？';
+      }
+    } else if (code === 'OWNERSHIP_OR_SCENARIO_UNKNOWN') {
+      if (subtype === 'E10') {
+        whyParts.push('属于强合规凭证/质检标识位（' + label + '），严禁直接沿用旧款或改字造假。');
+        askParts.push('请确认是否为当前模板必留位置；若必留请上传新款真实凭证，若非必留请移除。');
+        shortPrompt = shortPrompt || '确认是上传新款真实凭证，还是直接移除？';
+      } else {
+        whyParts.push(isExternal
+          ? '当前为「外部参考图/借版」场景，涉及品牌、店铺、售后或实拍图权属。'
+          : '未能自动核实该品牌/店铺/售后或标识资源的归属权。');
+        askParts.push('请确认此内容归属我方（保留）还是他方（替换为我方内容或移除）。');
+        shortPrompt = shortPrompt || '确认权属：保留、替换为我方内容还是移除？';
+      }
+    } else if (code === 'UNVERIFIED_CLEAN_BACKDROP') {
+      if (o.class === 'DELETABLE') {
+        whyParts.push('该对象为图片/合成图层（非纯独立活字），删改前尚未核实下方背景是否干净完整。');
+        askParts.push('请确认移除或擦除后不会留下空白缺口或残影；若与底图烧死，建议整块替换新图。');
+        shortPrompt = shortPrompt || '确认删改前底图是否干净（避免留缺口/残影）？';
+      } else if (o.operation === 'rebuild') {
+        whyParts.push('该动态表/参数块为图片或复合层，需整块重建，尚未确认下方净底是否完好。');
+        askParts.push('请确认是否丢弃旧图并按新商品数据动态重建该区块。');
+        shortPrompt = shortPrompt || '确认是否按新数据整块重建该区块？';
+      } else {
+        whyParts.push('当前可编辑对象叠加在复杂底图或受保护层上，尚未确认去字/换图后的底图完整性。');
+        askParts.push('请确认替换或去字时下方底图是否需要同步补底或整块重换。');
+        shortPrompt = shortPrompt || '确认换图/改字时下方底图是否需同步处理？';
+      }
+    } else if (code === 'CROSS_FIELD_FACT_CONFLICT') {
+      whyParts.push('页面不同位置出现相互矛盾的成分比例或品牌名称。');
+      askParts.push('请核对哪个字段才是当前新款真实事实，避免详情页前后参数打架。');
+      shortPrompt = shortPrompt || '确认矛盾的成分/品牌事实以哪处为准？';
+    } else if (code === 'CATEGORY_CONFLICT') {
+      whyParts.push('这段文字或元素与整页服装品类不一致（疑似跨品类模板残留）。');
+      askParts.push('请先确认本页真实商品品类，再决定删除这段冲突文案还是保留改写。');
+      shortPrompt = shortPrompt || '确认品类冲突：是否移除无关品类残留？';
+    } else if (code === 'REVEAL_HIDDEN_CONTENT_RISK') {
+      whyParts.push('该图层正下方存在重叠的隐藏文字或旧副本图层。');
+      askParts.push('请确认删改本层后不会意外露出下方隐藏的旧内容。');
+      shortPrompt = shortPrompt || '确认删改后不会露出下方隐藏旧内容？';
+    } else {
+      whyParts.push('触发人工确认项：' + code + '。');
+      askParts.push('请人工核对当前对象分类与处理动作是否合适。');
+      shortPrompt = shortPrompt || '请人工核对当前对象分类与动作';
+    }
+  }
+
+  return {
+    why: whyParts.join(' '),
+    ask: askParts.join(' '),
+    shortPrompt: shortPrompt || '请核对当前对象分类与处理方式',
+  };
 }
 
 const LIST_FILTER_TITLES = {
@@ -1242,7 +1462,7 @@ function renderModulesTab() {
       const o = it.raw || {};
       const isWarn = it.cat === 'photo' && Boolean(o.visionWarning);
       const modText = it.module ? (it.module.duty + ' ' + it.module.dutyName) : (o.ownerModuleId || '-');
-      const reasonLabels = (o.pendingReasons || []).map(formatPendingReason);
+      const confirmInfo = it.pending ? describePendingConfirmation(it) : null;
       return '<div class="item-list-card ' + (it.pending ? 'pending' : '') + (it.id === STATE.selectedId ? ' active' : '') + '" data-list-item-id="' + esc(it.id) + '">' +
         '<div class="item-list-head">' +
           '<span class="item-idx">#' + (idx + 1) + '</span>' +
@@ -1253,7 +1473,7 @@ function renderModulesTab() {
         '</div>' +
         '<div class="item-list-title">' + esc(o.label || it.label) + ' · ' + esc(it.shortTitle) + '</div>' +
         '<div class="item-list-meta">' + esc(modText) + ' · Y ' + it.bbox.top + '–' + it.bbox.bottom + 'px (' + it.bbox.width + '×' + it.bbox.height + ')</div>' +
-        (reasonLabels.length ? '<div class="item-list-reason">' + esc(reasonLabels.join('；')) + '</div>' : '') +
+        (confirmInfo ? '<div class="item-list-reason">' + esc(confirmInfo.shortPrompt) + '</div>' : '') +
       '</div>';
     }).join('');
     return header +
@@ -1278,6 +1498,7 @@ function renderModulesTab() {
         '<span class="badge b-slate">固定 ' + (m.counts?.FIXED || 0) + '</span>' +
         '<span class="badge b-red">移除 ' + (m.counts?.DELETABLE || 0) + '</span>' +
       '</div>' +
+      (isPending ? '<div class="mod-pending-note">' + esc(describeModulePendingReason(m)) + '</div>' : '') +
     '</div>';
   }).join('');
 
@@ -1395,7 +1616,23 @@ function renderDetailTab() {
     const o = it.raw;
     const isWarn = it.cat === 'photo' && Boolean(o.visionWarning);
     const vClass = isWarn ? 'v-photo-warn' : ('v-' + (it.cat === 'bg' ? 'fix' : it.cat));
-    const pendingText = (o.pendingReasons || []).map(formatPendingReason).join('；');
+    const confirmInfo = it.pending ? describePendingConfirmation(it) : null;
+    const actionOptions = Array.isArray(o.actionOptions) ? o.actionOptions : [];
+    const actionChipsPlain = actionOptions.length
+      ? actionOptions.map((a) => '<span class="action-chip-plain">' + esc(formatActionOption(a)) + '</span>').join('')
+      : '-';
+    const confirmCardHtml = confirmInfo
+      ? '<div class="confirm-card">' +
+          '<div class="confirm-card-title">需要你确认什么</div>' +
+          '<div class="confirm-row"><span class="confirm-k">触发依据：</span>' + esc(confirmInfo.why) + '</div>' +
+          '<div class="confirm-row"><span class="confirm-k">请确认：</span>' + esc(confirmInfo.ask.replace(/^请确认/, '').replace(/^：/, '')) + '</div>' +
+          (actionOptions.length
+            ? '<div class="confirm-actions"><span class="confirm-k">可选处理：</span>' +
+                actionOptions.map((a) => '<span class="action-chip">' + esc(formatActionOption(a)) + '</span>').join('') +
+              '</div>'
+            : '') +
+        '</div>'
+      : '';
     const techHtml =
       '<details class="tech-box"><summary>技术来源与底层图层信息（默认折叠）</summary>' +
       '<table class="kv-table" style="margin-top:6px">' +
@@ -1420,11 +1657,11 @@ function renderDetailTab() {
         '<div style="font-size:12px;color:#334155;margin-top:2px">' + esc(o.displayTitle || o.layerNames?.[0] || '') + '</div>' +
         (o.visionWarning ? '<div class="warn-banner" style="margin-top:7px">' + esc(o.visionWarning) + '</div>' : '') +
       '</div>' +
+      confirmCardHtml +
       '<table class="kv-table">' +
         '<tr><th>所属模块</th><td>' + esc(it.module ? (it.module.duty + ' ' + it.module.dutyName + ' (' + it.module.top + '–' + it.module.bottom + 'px)') : (o.ownerModuleId || '-')) + '</td></tr>' +
-        '<tr><th>可选动作</th><td>' + esc((o.actionOptions || []).join(' / ') || '-') + '</td></tr>' +
+        (!confirmInfo ? '<tr><th>处理方式</th><td>' + actionChipsPlain + '</td></tr>' : '') +
         (o.textPreview ? '<tr><th>文字内容</th><td>' + esc(o.textPreview) + '</td></tr>' : '') +
-        (pendingText ? '<tr><th>待确认原因</th><td>' + esc(pendingText) + '</td></tr>' : '') +
       '</table>' +
       renderMatchedVisionSection(o.sourceNodeIds, null) +
       techHtml +
