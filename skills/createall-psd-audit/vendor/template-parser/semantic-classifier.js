@@ -66,13 +66,64 @@ function preprocess(r) {
     for (const t of texts)
         items.set(t.layerId, { id: t.layerId, ids: [t.layerId], text: t, name: t.layerName, path: t.layerPath, box: t.canvasClippedBBox });
     const bases = new Set(bucketB.filter(b => b.kind === 'CLIPPING_MASK_CONTAINER' || b.isClippingBase).map(b => b.layerId));
-    for (const x of [...bucketB, ...bucketC]) {
-        const base = x.clipBaseLayerId ?? nodes.get(x.layerId)?.clipBaseId;
-        const id = base && bases.has(base) ? base : x.layerId;
+    const pictures = [...bucketB, ...bucketC];
+    const baseOf = (x) => x.clipBaseLayerId ?? nodes.get(x.layerId)?.clipBaseId;
+    const bounds = (x) => nodes.get(x.layerId)?.effectiveClippedBBox
+        ?? ('kind' in x ? x.canvasClippedBBox : x.bbox);
+    // 同一图层可能同时有桶 B 元素和桶 C 扫描单元，按图层去重后再算面积。
+    const children = new Map();
+    for (const x of pictures) {
+        const base = baseOf(x);
+        if (!base || !bases.has(base))
+            continue;
+        const group = children.get(base) ?? new Map();
+        group.set(x.layerId, bounds(x));
+        children.set(base, group);
+    }
+    const backgrounds = new Set();
+    const independentPhotos = pictures.filter(x => !baseOf(x) && !nodes.get(x.layerId)?.isVirtualComposite
+        && ('kind' in x ? (x.kind === 'SMART_OBJECT' || x.kind === 'CLIPPING_MASK_CONTAINER') && x.slotRole !== 'BACKGROUND'
+            : (x.renderRole === 'STATIC' || x.renderRole === 'SLOT') && nodes.get(x.layerId)?.contentType === 'RASTER')
+        && bounds(x).width >= r.header.width * layout.dag.minPhotoWidthRatio
+        && bounds(x).height >= r.header.width * layout.dag.minPhotoHeightRatio);
+    for (const x of bucketB) {
+        const box = bounds(x), clipped = children.get(x.layerId);
+        if (baseOf(x) || box.width < r.header.width * detect.backdropMinWidthRatio)
+            continue;
+        if (!clipped && x.kind !== 'VECTOR_SHAPE')
+            continue;
+        const windows = clipped ? [...clipped.values()] : [];
+        if (clipped && windows.reduce((sum, b) => sum + b.width * b.height, 0)
+            >= box.width * box.height * detect.backdropMaxClippedAreaRatio)
+            continue;
+        const foreground = (id, b) => (z.get(id) ?? -1) > (z.get(x.layerId) ?? -1)
+            && nodes.get(id)?.visibility.status === 'VISIBLE' && b.left >= box.left && b.right <= box.right
+            && b.top >= box.top && b.bottom <= box.bottom;
+        let outside = 0;
+        for (const t of texts) {
+            const b = nodes.get(t.layerId)?.effectiveClippedBBox ?? t.canvasClippedBBox;
+            if (foreground(t.layerId, b) && windows.every(p => b.left >= p.right || b.right <= p.left
+                || b.top >= p.bottom || b.bottom <= p.top))
+                outside++;
+            if (outside >= detect.backdropMinForegroundTexts)
+                break;
+        }
+        if (outside >= detect.backdropMinForegroundTexts
+            || !clipped && independentPhotos.some(p => foreground(p.layerId, bounds(p))))
+            backgrounds.add(x.layerId);
+    }
+    for (const x of pictures) {
+        const base = baseOf(x);
+        const detached = base != null && backgrounds.has(base);
+        const id = base && !detached && bases.has(base) ? base : x.layerId;
         const box = nodes.get(id)?.effectiveClippedBBox ?? ('kind' in x ? x.canvasClippedBBox : x.bbox);
         const item = items.get(id) ?? { id, ids: [id], box, name: x.layerName, path: x.layerPath };
         if (item.text)
             continue;
+        if (detached)
+            item.detachedFrom = base;
+        if (backgrounds.has(id))
+            item.screenBackground = true;
         if (!item.ids.includes(x.layerId))
             item.ids.push(x.layerId);
         if ('kind' in x) {
@@ -89,7 +140,8 @@ function preprocess(r) {
         }
         items.set(id, item);
     }
-    return { summary, nodes, z, texts, bucketB, bucketC, groups, items: [...items.values()] };
+    const detachedBases = new Set([...backgrounds].filter(id => children.has(id)));
+    return { summary, nodes, z, texts, bucketB, bucketC, groups, items: [...items.values()], detachedBases };
 }
 function ownerFor(box, modules) {
     const y = (box.top + box.bottom) / 2, x = (box.left + box.right) / 2;
@@ -103,7 +155,7 @@ function bindColorWindows(items, modules) {
     for (const m of modules.filter(m => m.duty === 'M09')) {
         const local = items.filter(x => ownerFor(x.box, modules) === m);
         const labels = local.filter(x => x.text && test('E15', compact(x.text.text)));
-        for (const image of local.filter(x => x.raster?.renderRole === 'STATIC')) {
+        for (const image of local.filter(x => !x.detachedFrom && !x.screenBackground && x.raster?.renderRole === 'STATIC')) {
             const b = image.box;
             const row = labels.filter(x => x.box.left >= b.left && x.box.right <= b.right
                 && x.box.top >= b.top && x.box.top <= b.bottom && x.ids.length === 1);
@@ -115,6 +167,17 @@ function bindColorWindows(items, modules) {
         }
     }
     return items.filter(x => !consumed.has(x.id));
+}
+function hasCopyNoise(words, value) {
+    const raw = words.trim().slice(0, detect.noiseScanMaxChars);
+    if (detect.sizeRowPattern.test(raw))
+        return false;
+    const compactValue = value.slice(0, detect.noiseScanMaxChars);
+    const normalized = raw.split(detect.repeatSeparatorPattern).join('');
+    return detect.repeatPattern.test(compactValue)
+        || normalized !== compactValue && detect.repeatPattern.test(normalized)
+        || detect.truncatedCopyPattern.test(raw)
+        || detect.gluedWordPattern.test(raw);
 }
 function classify(item, module, ctx, uniformTable) {
     const { element: b, raster: c, box, text: t } = item;
@@ -150,11 +213,13 @@ function classify(item, module, ctx, uniformTable) {
             reasons.add(ownership);
         return decide(code, undefined, external ? replaceOptions : undefined);
     }
+    if (item.screenBackground && item.ids.length === 1)
+        return decide('F06');
     const qr = !t && Math.min(box.width, box.height) >= detect.qrMinPx && Math.max(box.width, box.height) <= detect.qrMaxPx
         && Math.min(box.width, box.height) / Math.max(box.width, box.height) >= detect.qrMinAspect
         && (detect.qrHint.test(path) || ctx.texts.some(u => test('D03', compact(u.text))
             && Math.abs(u.bbox.top - box.top) < ctx.width * layout.dag.anchorWindowWidthRatio));
-    const photo = !t && (b?.isImageSlotCandidate || b?.kind === 'CLIPPING_MASK_CONTAINER' || b?.smartObject
+    const photo = !t && (!!item.detachedFrom || b?.isImageSlotCandidate || b?.kind === 'CLIPPING_MASK_CONTAINER' || b?.smartObject
         || c && (c.renderRole === 'STATIC' || c.renderRole === 'SLOT') && box.width >= ctx.width * layout.dag.minPhotoWidthRatio
             && box.height >= ctx.width * layout.dag.minPhotoHeightRatio);
     const evidence = !t && (duty === 'M19' && photo || test('E10', label));
@@ -197,7 +262,7 @@ function classify(item, module, ctx, uniformTable) {
     // 已知键盘序列可以跨空格，通用辅音簇必须保留词界，不能把 CM KG XL 拼成一串。
     const words = (raw || item.name).normalize('NFKC');
     if (test('D09', value) || test('D09', words) || detect.keyboardCluster.test(words)
-        || t && (detect.repeatPattern.test(value.slice(0, detect.noiseScanMaxChars))
+        || t && (hasCopyNoise(words, value)
             || value.replace(/[^a-z]/gi, '').length >= detect.englishPoemMinLetters)) {
         if (watermark)
             reasons.add(ownership);
@@ -404,10 +469,14 @@ export function buildSemanticManifest(inspection, options = {}) {
     const sourceScenario = options.sourceScenario ?? 'BRAND_OWN_PSD';
     const blocked = inspection.status !== 'OK' || header.width <= 0 || header.height <= 0;
     const visualCandidates = blocked ? [] : options.visualCandidates ?? inspection.semanticManifest?.visualCandidates ?? [];
-    const { summary: internalPreprocess, nodes, z, texts, bucketB, bucketC, groups, items } = preprocess(inspection);
+    const { summary: internalPreprocess, nodes, z, texts, bucketB, bucketC, groups, items, detachedBases } = preprocess(inspection);
     const { modules, sharedComponents, categoryCheck } = segmentSemanticModules({
         canvasWidth: blocked ? 0 : header.width,
-        canvasHeight: blocked ? 0 : header.height, texts: blocked ? [] : texts, bucketB, bucketC, groups: blocked ? [] : groups, visualCandidates
+        canvasHeight: blocked ? 0 : header.height, texts: blocked ? [] : texts, groups: blocked ? [] : groups, visualCandidates,
+        // 仅分离的剪贴窗口改由子图保护。普通底块仍保留原有版面边界，避免卡片内的小字触发换题。
+        bucketB: bucketB.filter(b => !detachedBases.has(b.layerId)),
+        bucketC: bucketC.filter(c => !detachedBases.has(c.layerId)),
+        protectedIntervals: items.filter(item => item.detachedFrom).map(item => item.box)
     });
     const objects = [];
     const summary = { EDITABLE: 0, FIXED: 0, DELETABLE: 0, total: 0, pendingConfirm: 0 };
@@ -460,7 +529,7 @@ export function buildSemanticManifest(inspection, options = {}) {
                     revealRiskNodeIds: [], sources: item.ids.map(id => {
                         const node = nodes.get(id);
                         return {
-                            nodeId: id, z: z.get(id) ?? -1, clipBaseId: node?.clipBaseId ?? null,
+                            nodeId: id, z: z.get(id) ?? -1, clipBaseId: node?.clipBaseId ?? item.detachedFrom ?? null,
                             bbox: node?.effectiveClippedBBox ?? item.box,
                             ...(item.text && id === item.id ? { textRange: [0, item.text.text.length], transform: item.text.transform } : {})
                         };

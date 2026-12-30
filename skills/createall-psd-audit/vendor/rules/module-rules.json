@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "2.2.0",
-  "updatedAt": "2026-12-29",
+  "schemaVersion": "2.3.0",
+  "updatedAt": "2026-12-30",
   "modules": [
     {
       "code": "M01",
@@ -37,8 +37,8 @@
       "name": "面料与工艺解析",
       "description": "原料/棉花/羊毛图、织纹微距、环保印染、防水/防钻绒试验、缝制工艺",
       "positionPrior": 0.35,
-      "textPattern": "面料解析|材质解析|面料展示|工艺解析|织物|精工良匠|fabric|面料特点|不一样的面料|面料解说|面料说明|材质特点|精选面料|甄选面料",
-      "groupPattern": "面料解析|材质解析|面料展示|工艺解析|织物|精工良匠|fabric|工艺|面料特点|不一样的面料|面料解说|面料说明|材质特点|精选面料|甄选面料",
+      "textPattern": "面料解析|材质解析|面料展示|工艺解析|织物|精工良匠|fabric|面料特点|不一样的面料|面料解说|面料说明|材质特点|精选面料|甄选面料|天然材料|环保材料|活性染烫|精湛工艺|好品质",
+      "groupPattern": "面料解析|材质解析|面料展示|工艺解析|织物|精工良匠|fabric|工艺|面料特点|不一样的面料|面料解说|面料说明|材质特点|精选面料|甄选面料|天然材料|环保材料|活性染烫|精湛工艺|好品质",
       "visualWeight": 3,
       "structureWeight": 2
     },
@@ -256,7 +256,12 @@
     "terminalPairMaxWidthRatio": 0.52,
     "repeatGalleryMin": 3,
     "tableGapRatio": 0.06,
-    "headingPattern": "展示|参考|参数|推荐|试穿|信息|图解|详情|细节|说明|介绍|报告|解析|实拍|须知|尺码表|工厂|包装|设计理念|品牌故事|色卡|海报|show|detail|size|color|information|collocation|场合|reading|product[il]nfo|lnformation|display|shoppingnotes",
+    "headingPattern": "展示|参考|参数|推荐|试穿|信息|图解|详情|细节|说明|介绍|报告|解析|实拍|须知|尺码表|工厂|包装|设计理念|品牌故事|色卡|海报|show|detail|size|color|information|collocation|场合|reading|product[il]nfo|lnformation|display|shoppingnotes|天然材料|环保材料|精湛工艺|好品质|工艺|材料",
+    "chapterPrefixPattern": "^PART$",
+    "chapterNumberPattern": "^[1-9]$",
+    "materialLabelPattern": "天然材料|环保材料|活性染烫|精湛工艺|好品质",
+    "materialHeadingMinSizeRatio": 0.04,
+    "cardCaptionPattern": "^\\s*/[^/]+/\\s*$",
     "protectedPattern": "表格|矩阵|引线|浮卡|不可分离|复合图|人物主体|衣身|合成块|连线|尺寸表|尺码表",
     "colorRingMinItems": 5,
     "ringRadiusRatio": 0.52,

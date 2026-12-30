@@ -1,6 +1,6 @@
 ---
 name: createall-psd-audit
-description: CreateAll Studio 电商服装详情页 PSD 模板拆解、桶 C 死图视觉扫雷与系统联动验收 Skill。支持双运行态：开发态直连 createall-studio 主仓实时联动；独立测试包开箱即用（兼容 macOS / Windows，零密钥、零仓库克隆）。对任意本地 PSD 执行三桶拆分、逐张裁剪桶 C 切片、调用宿主自身视觉能力或模型网关扫雷、生成真图叠加可视化验收 HTML（内置 4 问验收清单与一键错题整改单导出），并通过 drift-check 将规则调优与 Bad Case 联动回流主系统。
+description: CreateAll Studio 电商服装详情页 PSD 模板拆解、P02 v2.3 业务语义（模块切分 + 三分类：可编辑/固定/建议移除）、桶 C 死图视觉扫雷与系统联动验收 Skill。支持双运行态：开发态直连 createall-studio 主仓实时联动；独立测试包开箱即用（兼容 macOS / Windows，零密钥、零仓库克隆）。对任意本地 PSD 输出业务语义 HTML 验收工作台 v2.0（含模块切线、重叠图层切换器、双场景对照、4 问验收清单与一键错题整改单导出），并通过 drift-check 将规则调优与 Bad Case 联动回流主系统。
 ---
 
 # CreateAll PSD 模板验收与系统联动 Skill
@@ -59,16 +59,16 @@ description: CreateAll Studio 电商服装详情页 PSD 模板拆解、桶 C 死
    }
    ```
    允许的 `businessRole` 与 `recommendedAction` 枚举值（严格区分「固定保留」与「必清删换」）：
-   - `PURE_PHOTO_SLOT` → `REPLACE_IMAGE_SLOT`：纯模特/商品实拍图槽（衣服自身印花只放 `garmentPrintTexts`，`recognizedTexts: []`）
+   - `PURE_PHOTO_SLOT` → `REPLACE_IMAGE_SLOT`：纯模特/商品实拍图槽（衣服自身印花只放 `garmentPrintTexts`，`recognizedTexts: []`）。**重要硬规则**：即使模特上身/商品实拍图角落压印了旧色名（如「冰蓝/蓝色调/灰色调」）、小装饰字或小角标，本质仍是**可编辑·可替换图槽**，必须判 `PURE_PHOTO_SLOT` + `REPLACE_IMAGE_SLOT`（把旧角标记录在 `recognizedTexts` 并在 `summary` 中提醒“原图含旧角标，换新 SKU 净图即可，严禁沿用原图”），**严禁把模特展示/商品实拍图归入必清/删除**！
    - `BRAND_OR_SECTION_STATIC` → `KEEP_STATIC`：品牌介绍、品牌故事、店铺通用服务保障、通用栏目标题条（`细节展示/SHOW DETAILS`、`PRODUCT INFORMATION` 等，不含旧促销/旧价格/旧款号/旧检测编号）
    - `DECORATIVE_GRAPHIC` → `KEEP_STATIC`：纯色块/装饰线条/几何边框/纹理底图（无排版死字）
    - `BAKED_SPEC_OR_CERTIFICATE`：
      - 通用无具体数值的服装测量线稿 → `CONDITIONAL_KEEP`（同品类保留，跨品类替换）
      - 绑定单款具体属性的参数表/指数条/尺码数值表/单款成分表 → `REBUILD_DYNAMIC_MODULE`（按新 SKU 数据重建）
      - 绑定旧款号/检测编号/过期日期的质检报告/证书/授权书 → `DELETE_OR_UPLOAD_NEW`（强合规红线，严禁固定保留或伪造）
-   - `BAKED_PROMO_OR_BANNER` → `ERASE_OR_REPLACE`：压印旧促销/旧价格（双11/618/满减/¥199）或单品图角落杂散旧广告字，需换干净新图或局部擦除
-4. **回填生成真图叠加验收页**：执行 `render-report --dir "<out-dir>" --verdicts "<out-dir>/host-vision-verdicts.json"`（如需直接发微信回传单文件，追加 `--embed-images`）。验收页画布仅显示干净彩色外框（无框角文字标签遮挡原图），点击任意框在右侧查看详情。
-5. **用大白话向用户汇报**：按 5 类终态动作说清有几张绿框可换图槽、几张青框固定保留（含品牌介绍/通用栏目）、几张橙框数据重建、几张红框必清删换，以及商用字体清单，给出 `<out-dir>/visual-review.html` 路径。
+   - `BAKED_PROMO_OR_BANNER` → `ERASE_OR_REPLACE`：仅限**独立旧促销横幅/旧价格牌/大促海报/搜店导流条**，或画面确实压印了旧价格（¥/原价/到手价）与双11/618/满减等高危促销词的死图
+4. **回填生成真图叠加验收页（v2.0 业务语义工作台）**：执行 `render-report --dir "<out-dir>" --verdicts "<out-dir>/host-vision-verdicts.json"`（如需直接发微信回传单文件，追加 `--embed-images`）。验收页主视图直接展示 **P02 v2.3 模块切线 + 三大业务终态（可编辑［文字/图片/动态］· 固定［视觉结构/背景底图，底图默认关且最底层］· 建议移除 · 待确认高亮）+ 双场景切换（自有 PSD / 外部参考图）**，自动融合桶 C 视觉扫雷结果、排除分层 PSD 的 `DOCUMENT_COMPOSITE` 巨框，并在重叠图层点击时弹出「此处重叠对象」切换器（框内零角标不遮挡原图）。
+5. **用大白话向用户汇报**：按模块切分与三大业务终态（可编辑文字/图片/动态、固定结构/背景底图、建议移除及待确认数）说清结果，单独说明含旧角标的实拍图（换净图即可，不误判删除）与商用字体清单，给出 `<out-dir>/visual-review.html` 路径。
 
 ### 模式 B：调用视觉 API 批量扫雷
 - **开发联动态**：直接调用 `createall-studio` 仓内 `ModelGateway`（默认走 `OCR_CLOUD`，`maxTokens: 8192`），自动记账费用并刷新 HTML。
@@ -80,6 +80,6 @@ node "<skill-dir>/scripts/run-audit.mjs" render-report --dir "<out-dir>" --verdi
 ```
 
 ### 模式 D：改 Skill / 收回外部整改单 → 联动回流主系统
-1. 在开发机运行 `drift-check --format md`，查看 Skill 策略与主系统源码的全部同步状态；
+1. 在开发机运行 `drift-check --format md`，校验全部 6 份核心规则文件（含 `module-rules.json`、`semantic-taxonomy-rules.json`、`vision-audit-policy.json`）与主系统源码的全部同步状态；
 2. 收到外部测试员从 HTML 导出的 `createall-system-sync-ticket.md` 后，对照 [references/system-sync-map.md](references/system-sync-map.md) 直接按 `layerId / unitId / 坐标` 定位 `createall-studio` 对应源码修复、补单测；
 3. 主仓改完并 `pnpm build` 后，重新运行 `node "<skill-dir>/scripts/pack-standalone.mjs"` 即可产出最新一版外发测试 zip。

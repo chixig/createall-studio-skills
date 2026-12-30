@@ -175,6 +175,21 @@ export function detectSharedComponents(texts, bucketB, bucketC, canvasW, canvasH
         add('SECTION_DIVIDER', dividers);
     return components;
 }
+// PART、序号与中文标题是三个独立活字层。按位置配对，不依赖 PSD 图层遍历顺序。
+function chapterRow(title, texts, rules) {
+    const cfg = rules.structure, tolerance = rules.sharedComponents.rowTolerancePx;
+    const box = title.canvasClippedBBox;
+    const left = texts.filter(t => t.canvasClippedBBox.left < box.left
+        && Math.abs(mid(t.canvasClippedBBox) - mid(box)) <= tolerance)
+        .sort((a, b) => b.canvasClippedBBox.left - a.canvasClippedBBox.left);
+    const number = left.find(t => cfg.chapterNumberPattern.test(compact(t.text)));
+    if (!number)
+        return;
+    const prefix = left.find(t => t.canvasClippedBBox.left < number.canvasClippedBBox.left
+        && Math.abs(mid(t.canvasClippedBBox) - mid(number.canvasClippedBBox)) <= tolerance
+        && cfg.chapterPrefixPattern.test(compact(t.text)));
+    return prefix ? [prefix, number, title] : undefined;
+}
 const tableEvidence = { M06: '多组属性刻度', M07: '尺码与测量维度', M08: '身高体重选码矩阵' };
 // 尺码保留分词边界，不能从 MODEL、CM 或货号中抽出 M/L。
 function tableDuty(raw, cfg) {
@@ -353,6 +368,8 @@ export function segmentSemanticModules(input, rules = defaults) {
     photos.sort((a, b) => byTop(boxOf(a), boxOf(b)));
     const main = photos.filter(x => boxOf(x).width >= w * dag.mainPhotoWidthRatio);
     const textsByY = [...texts].sort((a, b) => byTop(a.bbox, b.bbox) || a.bbox.left - b.bbox.left);
+    const chapterParts = textsByY.filter(t => !sharedIds.has(t.layerId)
+        && (structure.chapterPrefixPattern.test(compact(t.text)) || structure.chapterNumberPattern.test(compact(t.text))));
     const detailCaptions = textsByY.filter(t => structure.detailCaptionPattern.test(compact(t.text)));
     const firstCaption = detailCaptions[0];
     if (firstCaption && detailCaptions.length >= structure.repeatGalleryMin) {
@@ -439,9 +456,20 @@ export function segmentSemanticModules(input, rules = defaults) {
             continue;
         if (!structure.headingPattern.test(value) && value.length > structure.shortLabelMaxLength && def.code !== 'M19')
             continue;
+        const chapter = chapterRow(t, chapterParts, rules);
+        if (!chapter && def.code === 'M04' && structure.materialLabelPattern.test(value)
+            && (structure.cardCaptionPattern.test(t.text) || (t.effectiveFontSize ?? b.height) < w * structure.materialHeadingMinSizeRatio))
+            continue;
         const strength = def.structureWeight + (structure.headingPattern.test(value) ? def.visualWeight : 0)
             + (1 - Math.abs(def.positionPrior - b.top / h));
-        anchors.push({ y: b.top, duty: def.code, evidence: t.layerId, strength, heading: true });
+        if (chapter) {
+            const top = Math.min(...chapter.map(x => x.canvasClippedBBox.top));
+            spans.push({ top, bottom: Math.max(...chapter.map(x => x.canvasClippedBBox.bottom)) });
+            const chapterIds = chapter.map(x => x.layerId);
+            anchors.push({ y: top, duty: def.code, evidence: chapterIds.join('+'), chapterIds, strength, heading: true });
+        }
+        else
+            anchors.push({ y: b.top, duty: def.code, evidence: t.layerId, strength, heading: true });
     }
     for (const g of groups) {
         const b = g.effectiveClippedBBox;
@@ -468,9 +496,10 @@ export function segmentSemanticModules(input, rules = defaults) {
     }
     const headings = anchors.filter(a => a.heading).sort((a, b) => a.y - b.y);
     for (const a of headings) {
-        a.repeated = headings.some(b => b.duty === a.duty && Math.abs(a.y - b.y) >= w * dag.repeatAnchorMinWidths);
+        a.repeated = !a.chapterIds && headings.some(b => !b.chapterIds && b.duty === a.duty
+            && Math.abs(a.y - b.y) >= w * dag.repeatAnchorMinWidths);
     }
-    const headingIds = new Set(headings.map(a => a.evidence));
+    const headingIds = new Set(headings.flatMap(a => a.chapterIds ?? [a.evidence]));
     const body = textsByY.filter(t => !sharedIds.has(t.layerId) && !headingIds.has(t.layerId));
     for (const table of localTables(body, w, structure)) {
         if (headings.some(a => a.y > table.top && a.y < table.bottom))
@@ -543,7 +572,7 @@ export function segmentSemanticModules(input, rules = defaults) {
         if (a.y <= start.y)
             continue;
         const previous = cuts.at(-1) ?? start;
-        if (previous.duty === a.duty && (a.navigation || a.photoHint || a.y - previous.y < w * dag.repeatAnchorMinWidths))
+        if (previous.duty === a.duty && (a.chapterIds || a.navigation || a.photoHint || a.y - previous.y < w * dag.repeatAnchorMinWidths))
             continue;
         const choices = safePoints.filter(y => y > 0 && y <= a.y && a.y - y <= window);
         if (safe(a.y) && !choices.includes(a.y))
@@ -577,7 +606,20 @@ export function segmentSemanticModules(input, rules = defaults) {
         if (duty !== a.duty)
             evidence.push('重复标题 ' + a.duty + ' 与段内内容 ' + duty + ' 冲突，需核验');
         const m = make(duty, rect(0, a.position, w, bottom), evidence, Boolean(a.uncertain || alternatives.length || duty !== a.duty));
-        m.subSliceBoundaries = continuationCuts(m.top, m.bottom, safePoints, dag.subSliceThresholdPx);
+        // 连续同职责 PART 是段内章节，先沿标题上方安全缝续切，长章节再走通用续切。
+        let from = m.top;
+        for (const chapter of headings) {
+            if (!chapter.chapterIds || chapter.duty !== duty || chapter.y <= a.y || chapter.y >= bottom)
+                continue;
+            m.evidence.push(chapter.evidence);
+            const seam = safePoints.filter(y => y > Math.max(from, a.y) && y <= chapter.y && chapter.y - y <= window).at(-1)
+                ?? (safe(chapter.y) ? chapter.y : undefined);
+            if (seam === undefined)
+                continue;
+            m.subSliceBoundaries.push(...continuationCuts(from, seam, safePoints, dag.subSliceThresholdPx), seam);
+            from = seam;
+        }
+        m.subSliceBoundaries.push(...continuationCuts(from, m.bottom, safePoints, dag.subSliceThresholdPx));
     }
     for (const child of embedded) {
         const parent = modules.find(m => !m.isEmbedded && m.top <= child.host.top && m.bottom >= child.host.bottom);

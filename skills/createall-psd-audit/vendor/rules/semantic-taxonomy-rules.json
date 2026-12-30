@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "2.2.0",
-  "updatedAt": "2026-12-29",
+  "schemaVersion": "2.3.0",
+  "updatedAt": "2026-12-30",
   "subtypes": [
     {
       "code": "E01",
@@ -331,7 +331,7 @@
       "name": "模板废话、占位与拼错词",
       "class": "DELETABLE",
       "group": "建议移除",
-      "constraint": "3 次以上机械重复文案（56.1%，46/82）、键盘乱打/占位符（19.5%，16/82）、超长凑数英文诗（45.1%，37/82）、素材站水印（千图/包图/昵图）、拼错装饰英文",
+      "constraint": "跨标点机械重复、截断复制或英文粘连重复（排除数字与尺码行）、键盘乱打/占位符（19.5%，16/82）、超长凑数英文诗（45.1%，37/82）、素材站水印（千图/包图/昵图）、拼错装饰英文",
       "pattern": "sameparagraph|logo[-－—]|t{5,}|mdels|sunmmer|modles?show|千图|包图|昵图|摄图网|素材站|占位符|键盘乱打|modles|smaple|fashoin|fashon|detials|(?<!\\d)21[4-9]\\s*(?:NEW|春夏|秋冬|新款)|PRODUCT\\s*LNFO|INFOROFIN|COLOR\\s*CHOLCES|BRAND\\s*&\\s*RPODUCT|某某品牌|(?<![a-z0-9_-])(?:xcvb[a-z]*|zxcv[a-z]*|asdf[a-z]*|qwer[a-z]*|hjkl[a-z]*|dfgh[a-z]*|jklk[a-z]*|dvfdb[a-z]*|xcbn|gsrn|mssdlfjd|ssdfjld|sjflafjs|fmpiove)(?![a-z0-9_-])",
       "reversible": true
     },
@@ -505,6 +505,13 @@
     "composition": "(\\d{1,3}(?:\\.\\d+)?)%\\s*(?:纯|优质|精梳)?(棉|聚酯纤维|涤纶|氨纶|羊毛|锦纶|粘纤|真丝)",
     "compositionDelta": 5,
     "repeatPattern": "([^\\d\\s.,，。…/\\-]{2,48})\\1{2,}",
+    "backdropMinWidthRatio": 0.9,
+    "backdropMinForegroundTexts": 2,
+    "backdropMaxClippedAreaRatio": 0.85,
+    "repeatSeparatorPattern": "[\\p{P}\\s]+",
+    "sizeRowPattern": "^(?:[\\d\\s\\p{P}+]|(?:x{1,6}[sl]|[sml]|cm|kg|码|厘米|公斤|斤|以上|以下))+$",
+    "truncatedCopyPattern": "^([\\p{Script=Han}]{4,48})[\\p{Script=Han}]+[,\\s]+\\1[。.!！…]*$",
+    "gluedWordPattern": "(?<![a-z0-9_-])([a-z]{4,32})(?:\\s+[a-z]{4,32})?\\1(?![a-z0-9_-])",
     "englishPoemMinLetters": 150,
     "localCategory": "无钢圈|钢圈文胸",
     "intimateApparel": "文胸|胸罩|内衣|罩杯",

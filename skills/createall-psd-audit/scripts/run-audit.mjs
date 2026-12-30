@@ -343,15 +343,31 @@ async function runDriftCheck(ctx) {
   // 5. Policy promotion & rules/ directory integrity check
   const promoted = ctx.policySourceLabel === 'IN_REPO_PROMOTED';
   const rulesDir = path.join(repoRoot, 'packages', 'template-parser', 'rules');
-  const requiredRuleFiles = ['bucket-rules.json', 'font-rules.json', 'fake-text-keywords.json', 'vision-audit-policy.json'];
+  const requiredRuleFiles = [
+    'bucket-rules.json',
+    'font-rules.json',
+    'fake-text-keywords.json',
+    'vision-audit-policy.json',
+    'module-rules.json',
+    'semantic-taxonomy-rules.json',
+  ];
   const missingRules = requiredRuleFiles.filter((f) => !fs.existsSync(path.join(rulesDir, f)));
+  let bundleShaNote = '';
+  try {
+    const tp = await loadTemplateParser(ctx);
+    if (tp.RULES_BUNDLE_SHA256) {
+      bundleShaNote = `，RULES_BUNDLE_SHA256=${String(tp.RULES_BUNDLE_SHA256).slice(0, 12)}…`;
+    }
+  } catch {
+    // ignore
+  }
   checks.push({
     id: 'SYNC-06-RULES-SINGLE-SOURCE',
     title: '独立 rules/ 规则库与物理单源共享',
     status: promoted && missingRules.length === 0 ? 'SYNCED' : 'DRIFT',
     repoFile: 'packages/template-parser/rules/',
     detail: promoted && missingRules.length === 0
-      ? `4 份核心规则文件完备，主系统与 Skill 已物理共用 ${policy.inRepoPromotionPath || 'packages/template-parser/rules/vision-audit-policy.json'}`
+      ? `6 份核心规则文件完备，主系统与 Skill 已物理共用 ${policy.inRepoPromotionPath || 'packages/template-parser/rules/vision-audit-policy.json'}${bundleShaNote}`
       : `规则库未就绪或未切换单源（missing=${missingRules.join(',') || 'none'}，policySource=${ctx.policySourceLabel}）`,
   });
 
@@ -726,7 +742,12 @@ async function cmdPrepare(flags, ctx) {
   const maxSlicePixels = policy.sliceExtraction.maxSlicePixels ?? 2000000;
 
   const rawBucketC = inspection.buckets?.bucketC || [];
+  const hasLayeredContent =
+    (inspection.buckets?.bucketA?.length || 0) + (inspection.buckets?.bucketB?.length || 0) > 0;
   const candidates = rawBucketC.filter((c) => {
+    if (hasLayeredContent && (c.unitKind === 'COMPOSITE_DOCUMENT' || c.layerId === 'DOCUMENT_COMPOSITE')) {
+      return false;
+    }
     const b = c.bbox;
     if (!b || b.width < minW || b.height < minH) return false;
     if (onlyPureRaster && (c.overlappingLiveTextCount || 0) > 0) return false;
@@ -1209,9 +1230,11 @@ async function cmdRenderReport(flags, ctx) {
   const embedImages = Boolean(flags['embed-images']);
 
   let classifyFn = null;
+  let buildSemanticManifestFn = null;
   try {
     const tp = await loadTemplateParser(ctx);
     classifyFn = tp.classifyOcrRecognizedText;
+    buildSemanticManifestFn = typeof tp.buildSemanticManifest === 'function' ? tp.buildSemanticManifest : null;
   } catch {
     // optional
   }
@@ -1262,13 +1285,23 @@ async function cmdRenderReport(flags, ctx) {
       bbox: b.canvasClippedBBox || b.bbox,
     }));
 
-  const bucketC = (inspection.buckets?.bucketC || []).map((c) => {
+  const hasLayeredContent =
+    (inspection.buckets?.bucketA?.length || 0) + (inspection.buckets?.bucketB?.length || 0) > 0;
+  const filteredBucketC = (inspection.buckets?.bucketC || []).filter((c) => {
+    if (hasLayeredContent && (c.unitKind === 'COMPOSITE_DOCUMENT' || c.layerId === 'DOCUMENT_COMPOSITE')) {
+      return false;
+    }
+    return true;
+  });
+
+  const bucketC = filteredBucketC.map((c) => {
     const sl = sliceByUnit.get(c.unitId);
     return {
       unitId: c.unitId,
       layerId: c.layerId,
       layerName: c.layerName,
       layerPath: c.layerPath,
+      unitKind: c.unitKind || null,
       priority: c.priority,
       overlappingLiveTextCount: c.overlappingLiveTextCount || 0,
       reasons: c.reasons || [],
@@ -1282,6 +1315,83 @@ async function cmdRenderReport(flags, ctx) {
       compareVerdict: compareMap.get(c.unitId) ?? null,
     };
   });
+
+  // Build hydrated semantic scenarios (BRAND_OWN_PSD + EXTERNAL_REF_LINK_OR_IMAGE) with safe vision fusion
+  const graphById = new Map((inspection.layerGraph || []).map((n) => [n.nodeId, n]));
+  const textById = new Map((inspection.buckets?.bucketA || []).map((a) => [a.layerId, a.text]));
+  const verdictByLayerId = new Map();
+  for (const c of bucketC) {
+    if (c.layerId && c.primaryVerdict) {
+      verdictByLayerId.set(c.layerId, c.primaryVerdict);
+    }
+  }
+
+  function hydrateSemanticScenario(manifestObj) {
+    if (!manifestObj || !Array.isArray(manifestObj.objects)) return null;
+    const objects = manifestObj.objects.map((o) => {
+      const recipe = o.privateRecipe || {};
+      const sourceNodeIds = Array.isArray(recipe.sourceNodeIds) ? recipe.sourceNodeIds : [];
+      const layerNames = sourceNodeIds.map((id) => graphById.get(id)?.layerName).filter(Boolean);
+      const layerPaths = sourceNodeIds.map((id) => graphById.get(id)?.layerPath).filter(Boolean);
+      const contentTypes = sourceNodeIds.map((id) => graphById.get(id)?.contentType).filter(Boolean);
+      const clipBaseId = (recipe.sources || []).find((s) => s?.clipBaseId)?.clipBaseId || null;
+      const textPreview = sourceNodeIds.map((id) => textById.get(id)).filter(Boolean).join(' / ') || null;
+      const matchedVerdict = sourceNodeIds.map((id) => verdictByLayerId.get(id)).find(Boolean) || null;
+      const isPhotoSlot = o.class === 'EDITABLE' && /^E0[4-8]$/.test(String(o.subtype || ''));
+      let visionWarning = null;
+      if (isPhotoSlot && matchedVerdict) {
+        if (matchedVerdict.hasOverlayBakedText || (Array.isArray(matchedVerdict.recognizedTexts) && matchedVerdict.recognizedTexts.length > 0)) {
+          visionWarning = '原图含旧角标/压字，替换干净新 SKU 图即可，严禁沿用原图（仍属可编辑·图片槽位，非删除项）。';
+        }
+      }
+      const displayTitle = textPreview
+        ? textPreview.slice(0, 48)
+        : (layerNames[layerNames.length - 1] || layerNames[0] || o.label || o.objectId);
+      return {
+        objectId: o.objectId,
+        ownerModuleId: o.ownerModuleId,
+        class: o.class,
+        subtype: o.subtype,
+        label: o.label,
+        binding: o.binding,
+        required: Boolean(o.required),
+        reviewStatus: o.reviewStatus,
+        pendingReasons: o.pendingReasons || [],
+        actionOptions: o.actionOptions || [],
+        bbox: recipe.bbox || null,
+        operation: recipe.operation || null,
+        sourceNodeIds,
+        layerNames,
+        layerPaths,
+        contentTypes,
+        clipBaseId,
+        textPreview,
+        displayTitle,
+        visionWarning,
+      };
+    });
+    return {
+      sourceScenario: manifestObj.sourceScenario || 'BRAND_OWN_PSD',
+      summary: manifestObj.summary || {},
+      modules: manifestObj.modules || [],
+      objects,
+      rulesBundleSha256: manifestObj.rulesBundleSha256 || null,
+      schemaVersion: manifestObj.schemaVersion || null,
+    };
+  }
+
+  const semanticScenarios = {};
+  if (inspection.semanticManifest) {
+    semanticScenarios.BRAND_OWN_PSD = hydrateSemanticScenario(inspection.semanticManifest);
+    if (buildSemanticManifestFn) {
+      try {
+        const extManifest = buildSemanticManifestFn(inspection, { sourceScenario: 'EXTERNAL_REF_LINK_OR_IMAGE' });
+        semanticScenarios.EXTERNAL_REF_LINK_OR_IMAGE = hydrateSemanticScenario(extManifest);
+      } catch {
+        // optional
+      }
+    }
+  }
 
   const fontEntries = (inspection.fontAudit?.entries || []).map((f) => ({
     postscriptName: f.postscriptName,
@@ -1319,6 +1429,7 @@ async function cmdRenderReport(flags, ctx) {
     },
     p02Summary: {
       schemaVersion: inspection.schemaVersion,
+      semanticRulesVersion: inspection.semanticManifest?.rulesVersion ?? inspection.semanticManifest?.schemaVersion ?? null,
       status: inspection.status,
       admissionStatus: inspection.admission?.status ?? '-',
       bucketACount: bucketA.length,
@@ -1331,6 +1442,7 @@ async function cmdRenderReport(flags, ctx) {
       fontsLicenseMapped: inspection.fontAudit?.licenseRequiredMappedCount ?? 0,
       fontsUnmapped: inspection.fontAudit?.unmappedReviewRequiredCount ?? 0,
     },
+    semanticScenarios,
     buckets: { bucketA, bucketB, bucketC },
     fontEntries,
     lossItems,

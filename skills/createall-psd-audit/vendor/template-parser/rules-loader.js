@@ -299,7 +299,7 @@ function requireRule(ok, ctx) {
 }
 function semanticHeader(json) {
     const updatedAt = asNonEmptyString(json.updatedAt, 'updatedAt');
-    requireRule(json.schemaVersion === '2.2.0' && /^\d{4}-\d{2}-\d{2}$/.test(updatedAt)
+    requireRule(json.schemaVersion === '2.3.0' && /^\d{4}-\d{2}-\d{2}$/.test(updatedAt)
         && Number.isFinite(Date.parse(updatedAt)) && new Date(updatedAt).toISOString().startsWith(updatedAt), 'version/date');
     return { schemaVersion: json.schemaVersion, updatedAt };
 }
@@ -402,6 +402,11 @@ export function loadModuleRulesFromDisk() {
         repeatGalleryMin: integer(structureRaw['repeatGalleryMin'], 'repeatGalleryMin'),
         tableGapRatio: ratio(structureRaw['tableGapRatio'], 'tableGapRatio'),
         headingPattern: pattern(structureRaw['headingPattern'], 'headingPattern'),
+        chapterPrefixPattern: pattern(structureRaw.chapterPrefixPattern, 'chapterPrefixPattern'),
+        chapterNumberPattern: pattern(structureRaw.chapterNumberPattern, 'chapterNumberPattern'),
+        materialLabelPattern: pattern(structureRaw.materialLabelPattern, 'materialLabelPattern'),
+        materialHeadingMinSizeRatio: ratio(structureRaw.materialHeadingMinSizeRatio, 'materialHeadingMinSizeRatio'),
+        cardCaptionPattern: pattern(structureRaw.cardCaptionPattern, 'cardCaptionPattern'),
         protectedPattern: pattern(structureRaw['protectedPattern'], 'protectedPattern'),
         colorRingMinItems: integer(structureRaw.colorRingMinItems, 'colorRingMinItems'),
         ringRadiusRatio: ratio(structureRaw.ringRadiusRatio, 'ringRadiusRatio'),
@@ -535,6 +540,13 @@ export function loadSemanticTaxonomyRulesFromDisk() {
         composition: pattern(detectionRaw['composition'], 'composition'),
         compositionDelta: integer(detectionRaw['compositionDelta'], 'compositionDelta'),
         repeatPattern: pattern(detectionRaw['repeatPattern'], 'repeatPattern'),
+        backdropMinWidthRatio: ratio(detectionRaw.backdropMinWidthRatio, 'backdropMinWidthRatio'),
+        backdropMinForegroundTexts: integer(detectionRaw.backdropMinForegroundTexts, 'backdropMinForegroundTexts'),
+        backdropMaxClippedAreaRatio: ratio(detectionRaw.backdropMaxClippedAreaRatio, 'backdropMaxClippedAreaRatio'),
+        repeatSeparatorPattern: pattern(detectionRaw.repeatSeparatorPattern, 'repeatSeparatorPattern'),
+        sizeRowPattern: pattern(detectionRaw.sizeRowPattern, 'sizeRowPattern'),
+        truncatedCopyPattern: pattern(detectionRaw.truncatedCopyPattern, 'truncatedCopyPattern'),
+        gluedWordPattern: pattern(detectionRaw.gluedWordPattern, 'gluedWordPattern'),
         keyboardCluster: pattern(detectionRaw.keyboardCluster, 'keyboardCluster'),
         englishPoemMinLetters: integer(detectionRaw['englishPoemMinLetters'], 'englishPoemMinLetters'),
         localCategory: pattern(detectionRaw['localCategory'], 'localCategory'),
