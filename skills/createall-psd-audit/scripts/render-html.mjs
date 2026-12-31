@@ -340,6 +340,28 @@ export function buildVisualReviewHtml(payload) {
   .bbox.bad-marked {
     box-shadow: inset 0 0 0 2px #dc2626, 0 0 0 2px #fde047;
   }
+  .bbox.shape-circle { border-radius: 50%; }
+  .bbox.shape-rounded { border-radius: 10px; }
+  .bbox.confirmed-ok { box-shadow: inset 0 0 0 1.5px rgba(22,163,74,.65); border-style: solid !important; }
+  .btn-confirm-ok {
+    border: 1px solid #16a34a;
+    background: #16a34a;
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .btn-confirm-ok:hover { background: #15803d; border-color: #15803d; }
+  .btn-confirm-ok.done {
+    background: #dcfce7;
+    color: #166534;
+    border-color: #16a34a;
+  }
+  .b-shape { background: #ede9fe; color: #5b21b6; }
+  .b-ok { background: #dcfce7; color: #166534; }
   /* v2.3 semantic colors */
   .bbox-text { border-color: var(--blue); background: rgba(37,99,235,.05); }
   .bbox-photo { border-color: var(--green); background: rgba(22,163,74,.06); border-width: 2.2px; }
@@ -807,6 +829,7 @@ const STATE = {
   hoveredId: null,
   checks: {},
   badCases: {},
+  confirmedOk: {},
 };
 
 const ACTION_OPTION_LABELS = {
@@ -1022,14 +1045,26 @@ try {
   if (saved && typeof saved === 'object') {
     STATE.checks = saved.checks || {};
     STATE.badCases = saved.badCases || {};
+    STATE.confirmedOk = saved.confirmedOk || {};
   }
 } catch {}
 
 function saveState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ checks: STATE.checks, badCases: STATE.badCases }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ checks: STATE.checks, badCases: STATE.badCases, confirmedOk: STATE.confirmedOk }));
   } catch {}
   updateBadCountPill();
+}
+
+const SLOT_SHAPE_LABELS = {
+  CIRCLE: '圆形图槽',
+  ROUNDED_RECT: '圆角矩形',
+  IRREGULAR: '异形图槽',
+};
+
+function formatSlotShapeBadge(shape) {
+  const label = SLOT_SHAPE_LABELS[shape];
+  return label ? '<span class="badge b-shape">' + esc(label) + '</span>' : '';
 }
 
 function esc(s) {
@@ -1183,7 +1218,13 @@ function badgeForCat(cat, hasWarn) {
 function updateBadCountPill() {
   const n = Object.keys(STATE.badCases).length;
   const pill = document.getElementById('badCountPill');
-  if (pill) pill.textContent = '已标错题 ' + n + ' 条';
+  const pendingTotal = ALL_ITEMS.filter((it) => it.pending).length;
+  const confirmedCnt = ALL_ITEMS.filter((it) => it.pending && STATE.confirmedOk[it.id]).length;
+  if (pill) {
+    pill.textContent = pendingTotal > 0
+      ? '已确认 ' + confirmedCnt + '/' + pendingTotal + ' · 错题 ' + n + ' 条'
+      : '已标错题 ' + n + ' 条';
+  }
 }
 
 function renderToolbar() {
@@ -1200,7 +1241,7 @@ function renderToolbar() {
       '<label class="toggle"><input type="checkbox" data-filter="text" ' + (STATE.filters.text ? 'checked' : '') + ' /><span class="dot dot-text"></span>可编辑·文字（' + (counts.text || 0) + '）</label>' +
       '<label class="toggle"><input type="checkbox" data-filter="photo" ' + (STATE.filters.photo ? 'checked' : '') + ' /><span class="dot dot-photo"></span>可编辑·图片（' + (counts.photo || 0) + '）</label>' +
       '<label class="toggle"><input type="checkbox" data-filter="dyn" ' + (STATE.filters.dyn ? 'checked' : '') + ' /><span class="dot dot-dyn"></span>可编辑·动态（' + (counts.dyn || 0) + '）</label>' +
-      '<label class="toggle"><input type="checkbox" data-filter="fix" ' + (STATE.filters.fix ? 'checked' : '') + ' /><span class="dot dot-fix"></span>固定·视觉结构（' + (counts.fix || 0) + '）</label>' +
+      '<label class="toggle" title="含通用栏目标题（如 MODEL SHOW）、序号（1/2/3/4）、参数键名（品牌/颜色/面料）及装饰边框"><input type="checkbox" data-filter="fix" ' + (STATE.filters.fix ? 'checked' : '') + ' /><span class="dot dot-fix"></span>固定·视觉结构（' + (counts.fix || 0) + '）</label>' +
       '<label class="toggle"><input type="checkbox" data-filter="bg" ' + (STATE.filters.bg ? 'checked' : '') + ' /><span class="dot dot-bg"></span>固定·背景底图（' + (counts.bg || 0) + '）</label>' +
       '<label class="toggle"><input type="checkbox" data-filter="del" ' + (STATE.filters.del ? 'checked' : '') + ' /><span class="dot dot-del"></span>建议移除（' + (counts.del || 0) + '）</label>' +
       '<label class="toggle amber-focus"><input type="checkbox" data-filter="onlyPending" ' + (STATE.filters.onlyPending ? 'checked' : '') + ' /><span class="dot dot-pending"></span>仅看待确认（' + (counts.pending || 0) + '）</label>';
@@ -1321,9 +1362,12 @@ function renderStage() {
     tierStep[it.tier] = idx + 1;
     const z = Math.min((tierBase[it.tier] || 100) + idx, (tierBase[it.tier] || 100) + 190);
     const classes = ['bbox', it.className];
+    if (it.raw?.slotShape === 'CIRCLE') classes.push('shape-circle');
+    else if (it.raw?.slotShape === 'ROUNDED_RECT') classes.push('shape-rounded');
     if (it.id === STATE.selectedId) classes.push('selected');
     else if (it.id === STATE.hoveredId) classes.push('hovered');
     if (STATE.badCases[it.id]) classes.push('bad-marked');
+    else if (STATE.confirmedOk[it.id]) classes.push('confirmed-ok');
     parts.push(
       '<div class="' + classes.join(' ') + '" data-id="' + esc(it.id) + '" ' +
       'style="left:' + leftPct.toFixed(4) + '%;top:' + topPct.toFixed(4) + '%;width:' + widthPct.toFixed(4) + '%;height:' + heightPct.toFixed(4) + '%;z-index:' + z + '"></div>'
@@ -1463,12 +1507,15 @@ function renderModulesTab() {
       const isWarn = it.cat === 'photo' && Boolean(o.visionWarning);
       const modText = it.module ? (it.module.duty + ' ' + it.module.dutyName) : (o.ownerModuleId || '-');
       const confirmInfo = it.pending ? describePendingConfirmation(it) : null;
-      return '<div class="item-list-card ' + (it.pending ? 'pending' : '') + (it.id === STATE.selectedId ? ' active' : '') + '" data-list-item-id="' + esc(it.id) + '">' +
+      const isOk = Boolean(STATE.confirmedOk[it.id]);
+      return '<div class="item-list-card ' + (it.pending && !isOk ? 'pending' : '') + (it.id === STATE.selectedId ? ' active' : '') + '" data-list-item-id="' + esc(it.id) + '">' +
         '<div class="item-list-head">' +
           '<span class="item-idx">#' + (idx + 1) + '</span>' +
           '<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">' +
             badgeForCat(it.cat, isWarn) +
+            formatSlotShapeBadge(o.slotShape) +
             '<code>' + esc(o.subtype || '') + '</code>' +
+            (isOk ? '<span class="badge b-ok">✓ 已确认</span>' : '') +
           '</div>' +
         '</div>' +
         '<div class="item-list-title">' + esc(o.label || it.label) + ' · ' + esc(it.shortTitle) + '</div>' +
@@ -1557,6 +1604,9 @@ function renderMatchedVisionSection(nodeIds, legacySlice) {
 function renderBadCaseEditor(it) {
   const existing = STATE.badCases[it.id] || null;
   const presets = [
+    { key: 'SHOULD_BE_TEXT', label: '应改为可编辑文字' },
+    { key: 'SHOULD_BE_DYNAMIC', label: '应改为可编辑动态' },
+    { key: 'SPLIT_LEFT_RIGHT', label: '应改为左右双图槽' },
     { key: 'PHOTO_MARKED_DELETE', label: '错把实拍图判删除' },
     { key: 'BG_MARKED_SLOT', label: '背景底板误判图槽' },
     { key: 'SLOT_MISSED', label: '可换图槽漏拆/错归' },
@@ -1621,6 +1671,7 @@ function renderDetailTab() {
     const actionChipsPlain = actionOptions.length
       ? actionOptions.map((a) => '<span class="action-chip-plain">' + esc(formatActionOption(a)) + '</span>').join('')
       : '-';
+    const isConfirmedOk = Boolean(STATE.confirmedOk[it.id]);
     const confirmCardHtml = confirmInfo
       ? '<div class="confirm-card">' +
           '<div class="confirm-card-title">需要你确认什么</div>' +
@@ -1631,6 +1682,12 @@ function renderDetailTab() {
                 actionOptions.map((a) => '<span class="action-chip">' + esc(formatActionOption(a)) + '</span>').join('') +
               '</div>'
             : '') +
+          '<div style="display:flex;gap:7px;align-items:center;margin-top:8px;flex-wrap:wrap">' +
+            '<button class="btn-confirm-ok ' + (isConfirmedOk ? 'done' : '') + '" id="btnConfirmOk">' +
+              (isConfirmedOk ? '✓ 已确认无误（点击撤销）' : '✓ 确认当前判定无误') +
+            '</button>' +
+            (isConfirmedOk ? '<span style="font-size:11px;color:#166534">已记录到整改单「人工已确认项」，不进错题箱</span>' : '') +
+          '</div>' +
         '</div>'
       : '';
     const techHtml =
@@ -1650,8 +1707,11 @@ function renderDetailTab() {
       '<div class="verdict-box ' + vClass + '">' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px">' +
           badgeForCat(it.cat, isWarn) +
+          formatSlotShapeBadge(o.slotShape) +
           '<code>' + esc(o.subtype) + '</code>' +
-          (o.reviewStatus === 'PENDING_CONFIRM' ? '<span class="badge b-amber">待确认</span>' : '<span class="badge b-green">已判定</span>') +
+          (isConfirmedOk
+            ? '<span class="badge b-ok">✓ 人工已确认</span>'
+            : (o.reviewStatus === 'PENDING_CONFIRM' ? '<span class="badge b-amber">待确认</span>' : '<span class="badge b-green">已判定</span>')) +
         '</div>' +
         '<div style="font-size:14px;font-weight:800">' + esc(o.label) + '</div>' +
         '<div style="font-size:12px;color:#334155;margin-top:2px">' + esc(o.displayTitle || o.layerNames?.[0] || '') + '</div>' +
@@ -1840,8 +1900,31 @@ function renderSidebar() {
     });
   });
 
-  // Bad case editor events
+  // Confirm OK button event
   const activeItem = STATE.selectedId ? ITEM_BY_ID.get(STATE.selectedId) : null;
+  const confirmOkBtn = document.getElementById('btnConfirmOk');
+  if (activeItem && confirmOkBtn) {
+    confirmOkBtn.addEventListener('click', () => {
+      if (STATE.confirmedOk[activeItem.id]) {
+        delete STATE.confirmedOk[activeItem.id];
+      } else {
+        STATE.confirmedOk[activeItem.id] = {
+          id: activeItem.id,
+          label: activeItem.label,
+          title: activeItem.shortTitle,
+          subtype: activeItem.raw?.subtype || '',
+          bbox: activeItem.bbox,
+          sourceNodeIds: activeItem.raw?.sourceNodeIds || [],
+          confirmedAt: new Date().toISOString(),
+        };
+        delete STATE.badCases[activeItem.id];
+      }
+      saveState();
+      renderStage();
+      renderSidebar();
+    });
+  }
+  // Bad case editor events
   if (activeItem) {
     let pendingTag = STATE.badCases[activeItem.id]?.tag || '';
     body.querySelectorAll('button[data-preset]').forEach((btn) => {
@@ -1858,6 +1941,7 @@ function renderSidebar() {
           bbox: activeItem.bbox,
           sourceNodeIds: activeItem.raw?.sourceNodeIds || [activeItem.raw?.layerId || activeItem.raw?.unitId].filter(Boolean),
         };
+        delete STATE.confirmedOk[activeItem.id];
         saveState();
         renderStage();
       });
@@ -1877,6 +1961,7 @@ function renderSidebar() {
           bbox: activeItem.bbox,
           sourceNodeIds: activeItem.raw?.sourceNodeIds || [activeItem.raw?.layerId || activeItem.raw?.unitId].filter(Boolean),
         };
+        delete STATE.confirmedOk[activeItem.id];
         saveState();
         renderStage();
         renderSidebar();
@@ -1913,6 +1998,15 @@ function exportTicket() {
   lines.push('', '## 模块清单（' + (sc.modules || []).length + '）');
   for (const m of (sc.modules || [])) {
     lines.push('- ' + m.duty + ' ' + m.dutyName + ' (' + m.top + '–' + m.bottom + 'px, ' + m.reviewStatus + ')');
+  }
+  const confirmedList = Object.values(STATE.confirmedOk || {});
+  lines.push('', '## 人工已确认项（' + confirmedList.length + '）');
+  if (!confirmedList.length) {
+    lines.push('- 暂无');
+  } else {
+    for (const okItem of confirmedList) {
+      lines.push('- **[已确认无误]** ' + bt + okItem.id + bt + '（' + (okItem.subtype || '-') + '，源节点：' + (okItem.sourceNodeIds || []).join(', ') + '，坐标 [' + okItem.bbox.left + ',' + okItem.bbox.top + ',' + okItem.bbox.right + ',' + okItem.bbox.bottom + ']）：' + (okItem.title || okItem.label));
+    }
   }
   lines.push('', '## 错题清单（' + Object.keys(STATE.badCases).length + '）');
   for (const bc of Object.values(STATE.badCases)) {

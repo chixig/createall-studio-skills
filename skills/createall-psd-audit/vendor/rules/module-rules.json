@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "2.3.0",
-  "updatedAt": "2026-12-30",
+  "schemaVersion": "2.4.0",
+  "updatedAt": "2026-12-31",
   "modules": [
     {
       "code": "M01",
@@ -8,7 +8,7 @@
       "description": "模特大片 + 主副标 + 氛围英文；有时嵌色卡或小卖点",
       "positionPrior": 0,
       "textPattern": "主视觉|形象图|海报|首屏|封面|主banner|^KV$",
-      "groupPattern": "主视觉|形象图|海报|首屏|封面|主banner|^KV$|海报",
+      "groupPattern": "主视觉|形象图|(?:产品|商品)?海报|首屏|封面|主banner|^KV$",
       "visualWeight": 2,
       "structureWeight": 2
     },
@@ -67,8 +67,8 @@
       "name": "成衣尺寸与量法",
       "description": "测量线稿 + 字段 + 单位 + 尺码值（成人 S–6XL / 童装 6–22 码）+ 误差说明",
       "positionPrior": 0.4,
-      "textPattern": "成衣尺寸|商品尺寸|尺码(?:表|参数|参考|信息|对照)|测量方法|尺寸表|sizereference|sizechart|productsize|^尺码(?:衣长|胸围|肩宽)|产品尺码表|尺寸参考|成衣尺码|尺寸说明",
-      "groupPattern": "成衣尺寸|商品尺寸|尺码(?:表|参数|参考|信息|对照)|测量方法|尺寸表|sizereference|sizechart|productsize|尺寸|产品尺码表|尺寸参考|成衣尺码|尺寸说明",
+      "textPattern": "成衣尺寸|商品尺寸|尺码(?:表|参数|参考|信息|对照|及推荐表)|测量方法|尺寸表|sizereference|sizechart|productsize|^尺码(?:衣长|胸围|肩宽)|产品尺码表|尺寸参考|成衣尺码|尺寸说明",
+      "groupPattern": "成衣尺寸|商品尺寸|尺码(?:表|参数|参考|信息|对照|及推荐表)|测量方法|尺寸表|sizereference|sizechart|productsize|尺寸|产品尺码表|尺寸参考|成衣尺码|尺寸说明",
       "visualWeight": 2,
       "structureWeight": 4
     },
@@ -273,7 +273,7 @@
     "shortLabelMaxLength": 10,
     "detailCaptionPattern": "^0?\\d{1,2}[.、-]?(?:简约|精致|时尚|舒适|立体|优质|加厚|经典)?(?:圆领|领口|领子|袖口|袖子|口袋|腰头|拉链|下摆|裤脚|面料|走线)",
     "clusterWindowWidths": 0.9,
-    "sizeTermPattern": "衣长|胸围|肩宽|腰围|臀围|裤长|袖长|领围|(?<![a-z0-9])(?:XS|S|M|L|X{1,6}L|[2-6]XL)(?![a-z0-9])",
+    "sizeTermPattern": "衣长|胸围|肩宽|腰围|臀围|裤长|袖长|领围|(?<![a-zA-Z0-9'’])(?:XS|S|M|L|X{1,6}L|[2-6]XL)(?![a-zA-Z0-9])",
     "sizeMinTerms": 3,
     "fittingPatterns": [
       "身高",
@@ -292,6 +292,8 @@
     "detailPartPattern": "领口|袖口|口袋|拉链|盘扣|下摆|细节|走线",
     "colorMinItems": 2,
     "thumbnailMinItems": 3,
-    "thumbnailMinSimilarity": 0.85
+    "thumbnailMinSimilarity": 0.85,
+    "standardGroupConfidence": 0.75,
+    "lowConfidenceThreshold": 0.6
   }
 }

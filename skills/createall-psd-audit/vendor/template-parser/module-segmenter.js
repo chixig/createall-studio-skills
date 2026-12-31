@@ -1,12 +1,16 @@
 import { LOADED_MODULE_RULES as defaults, LOADED_SEMANTIC_TAXONOMY_RULES as taxonomy } from './rules-loader.js';
+import { isSmartPhoto } from './raster-geometry.js';
 const compact = (s) => s.replace(/[\s【】]/g, '');
 const heading = (s) => s.replace(/[\s/\\[\]【】·•|-]/gu, '');
 const mid = (b) => (b.top + b.bottom) / 2;
 const byTop = (a, b) => a.top - b.top;
-const boxOf = (x) => 'canvasClippedBBox' in x ? x.canvasClippedBBox : x.bbox;
+const rawBoxOf = (x) => 'canvasClippedBBox' in x ? x.canvasClippedBBox : x.bbox;
+const boxOf = (x) => x.tightContentBBox ?? rawBoxOf(x);
 function isPhoto(x, w, dag) {
     const b = boxOf(x);
-    return b.width >= w * dag.minPhotoWidthRatio && b.height >= w * dag.minPhotoHeightRatio
+    if ('kind' in x && x.kind === 'SMART_OBJECT' && !x.isClippingBase && !isSmartPhoto(x))
+        return false;
+    return (x.splitSubRects || b.width >= w * dag.minPhotoWidthRatio && b.height >= w * dag.minPhotoHeightRatio)
         && ('kind' in x ? x.isImageSlotCandidate || x.kind === 'CLIPPING_MASK_CONTAINER' || x.kind === 'SMART_OBJECT'
             : x.renderRole === 'STATIC' || x.renderRole === 'SLOT');
 }
@@ -165,7 +169,7 @@ export function detectSharedComponents(texts, bucketB, bucketC, canvasW, canvasH
         if (long || wide && b.height >= canvasW * cfg.backdropMinHeightWidths && background(x)) {
             add('CONTINUOUS_BACKDROP', [item]);
         }
-        else if (wide && b.height <= cfg.dividerMaxHeightRatio * canvasW)
+        else if (!x.splitSubRects && wide && b.height <= cfg.dividerMaxHeightRatio * canvasW)
             dividers.push(item);
         else
             continue;
@@ -198,8 +202,9 @@ function tableDuty(raw, cfg) {
         return 'M08';
     if (cfg.scalePatterns.filter(p => p.test(value)).length >= cfg.scaleMinGroups)
         return 'M06';
-    const sizes = raw.toUpperCase().match(new RegExp(cfg.sizeTermPattern.source, 'gu'));
-    if (new Set(sizes).size >= cfg.sizeMinTerms)
+    // 只归一化命中的词，英文单词、所有格和型号的边界与 localTables 的初筛一致。
+    const sizes = raw.match(new RegExp(cfg.sizeTermPattern.source, 'giu')) ?? [];
+    if (new Set(sizes.map(term => term.toUpperCase())).size >= cfg.sizeMinTerms)
         return 'M07';
     return undefined;
 }
@@ -356,8 +361,12 @@ export function segmentSemanticModules(input, rules = defaults) {
         const b = boxOf(x);
         if (structure.protectedPattern.test(x.layerName) || ('kind' in x && x.smartObject?.semanticRole === 'SIZE_TABLE'))
             spans.push(b);
-        if (!isPhoto(x, w, dag))
+        if (!isPhoto(x, w, dag)) {
+            // 跨过标题的大幅装饰即使不参与照片职责推断，也不能从中间截开。
+            if ('kind' in x && x.kind === 'SMART_OBJECT' && x.isImageSlotCandidate)
+                spans.push(x.canvasClippedBBox);
             continue;
+        }
         photos.push(x);
         spans.push(b);
         const hint = duties(x.layerName, rules, true)[0];
@@ -411,6 +420,12 @@ export function segmentSemanticModules(input, rules = defaults) {
         const def = duties(value, rules)[0];
         if (!def)
             continue;
+        if (def.code === 'M18' && taxonomy.detection.archivePrice.test(t.text)
+            && !taxonomy.detection.promotion.test(value) && (taxonomy.detection.archiveField.test(t.text)
+            || anchors.filter(a => a.heading && a.y <= b.top).at(-1)?.duty === 'M05'
+            || groups.some(g => g.effectiveClippedBBox.top <= b.top && g.effectiveClippedBBox.bottom >= b.bottom
+                && duties(g.layerName, rules, true)[0]?.code === 'M05')))
+            continue;
         if (def.code === 'M09') {
             const ring = photos.map(boxOf).filter(p => p.width < w * structure.cardMaxWidthRatio
                 && Math.abs(mid(p) - mid(b)) <= w * structure.ringRadiusRatio);
@@ -423,11 +438,13 @@ export function segmentSemanticModules(input, rules = defaults) {
         const host = main.map(boxOf).find(p => p.top < b.top && p.bottom > b.bottom && p.height >= w * dag.mainPhotoWidthRatio);
         // 已有模特画廊，重复标题压在最后一幅全宽独照上，随后即为部位图阵。
         // 缺少视觉确认时保留两种解释，不能把独照直接当成已验收上身图。
-        if (def.code === 'M10' && host && b.top - host.top <= w * structure.tableGapRatio
-            && anchors.some(a => a.duty === 'M10' && a.y < host.top)
-            && anchors.some(a => a.duty === 'M12' && a.y >= host.bottom && a.y - host.bottom <= window)) {
+        // 原图白边仍能证明标题与独照的排版关系，只在判别重复标题时用原框，不把白边加入保护区。
+        const bannerHost = def.code === 'M10' && main.map(rawBoxOf).find(p => p.top < b.top
+            && p.bottom > b.bottom && p.height >= w * dag.mainPhotoWidthRatio && b.top - p.top <= w * structure.tableGapRatio);
+        if (bannerHost && anchors.some(a => a.duty === 'M10' && a.y < bannerHost.top)
+            && anchors.some(a => a.duty === 'M12' && a.y >= bannerHost.bottom && a.y - bannerHost.bottom <= window)) {
             anchors.push({
-                duty: 'M11', y: host.top, strength: def.structureWeight, uncertain: true,
+                duty: 'M11', y: bannerHost.top, strength: def.structureWeight, uncertain: true,
                 evidence: t.layerId + '：重复模特标题与独立商品图候选冲突'
             });
             continue;
@@ -477,10 +494,12 @@ export function segmentSemanticModules(input, rules = defaults) {
             continue;
         if (structure.protectedPattern.test(g.layerName))
             spans.push(b);
-        const hint = duties(g.layerName, rules, true)[0];
+        const hints = duties(g.layerName, rules, true);
+        const hint = hints[0];
         if (hint && b.width >= w * dag.mainPhotoWidthRatio && b.height >= w * dag.minPhotoHeightRatio
             && !anchors.some(a => a.y >= b.top && a.y < b.bottom)) {
-            anchors.push({ y: b.top, duty: hint.code, strength: 1, evidence: g.nodeId, uncertain: true, heading: true });
+            const standardGroup = g.parentId === null && hints.length === 1 && hint.exactGroupPattern.test(compact(g.layerName));
+            anchors.push({ y: b.top, duty: hint.code, strength: 1, evidence: g.nodeId, uncertain: !standardGroup, standardGroup, heading: true });
         }
     }
     // 重复导航只作为一条换题线索。上移的选中项提供弱提示。
@@ -601,11 +620,16 @@ export function segmentSemanticModules(input, rules = defaults) {
         const a = path[i], bottom = path[i + 1]?.position ?? h;
         const alternatives = unresolved.filter(u => u.y >= a.position && u.y < bottom && u.duty !== a.duty);
         const local = (b) => mid(b) >= a.position && mid(b) < bottom;
-        const duty = a.repeated ? bodyDuty(body.filter(t => local(t.canvasClippedBBox)), photos.filter(p => local(boxOf(p))), w, structure) ?? a.duty : a.duty;
+        const bodyHint = a.repeated || a.standardGroup ? bodyDuty(body.filter(t => local(t.canvasClippedBBox)), photos.filter(p => local(boxOf(p))), w, structure) : undefined;
+        const duty = a.repeated ? bodyHint ?? a.duty : a.duty;
         const evidence = [a.evidence, ...alternatives.map(u => '无安全切口 ' + u.duty + ' ' + u.evidence)];
-        if (duty !== a.duty)
-            evidence.push('重复标题 ' + a.duty + ' 与段内内容 ' + duty + ' 冲突，需核验');
-        const m = make(duty, rect(0, a.position, w, bottom), evidence, Boolean(a.uncertain || alternatives.length || duty !== a.duty));
+        const conflict = bodyHint !== undefined && bodyHint !== a.duty;
+        if (conflict)
+            evidence.push((a.repeated ? '重复标题 ' : '分组名称 ') + a.duty + ' 与段内内容 ' + bodyHint + ' 冲突，需核验');
+        const uncertain = Boolean(a.uncertain || alternatives.length || conflict);
+        const m = make(duty, rect(0, a.position, w, bottom), evidence, uncertain);
+        if (a.standardGroup && !uncertain)
+            m.confidence = structure.standardGroupConfidence;
         // 连续同职责 PART 是段内章节，先沿标题上方安全缝续切，长章节再走通用续切。
         let from = m.top;
         for (const chapter of headings) {

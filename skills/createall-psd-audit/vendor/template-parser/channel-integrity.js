@@ -84,6 +84,27 @@ function validateRleBlock(data, rowCount, expectedRowBytes, large, strictNoTrail
     }
     return { valid: true, reason: null };
 }
+function isInflateInfoResult(val) {
+    if (typeof val !== 'object' || val === null)
+        return false;
+    if (!('buffer' in val) || !('engine' in val))
+        return false;
+    const buf = Reflect.get(val, 'buffer');
+    const eng = Reflect.get(val, 'engine');
+    if (!Buffer.isBuffer(buf) || typeof eng !== 'object' || eng === null)
+        return false;
+    return typeof Reflect.get(eng, 'bytesWritten') === 'number';
+}
+function inflateSyncWithInfo(data, maxOutputLength) {
+    const raw = zlib.inflateSync(data, {
+        info: true,
+        maxOutputLength,
+    });
+    if (!isInflateInfoResult(raw)) {
+        throw new Error('ZIP_INFLATE_UNEXPECTED_RESULT_SHAPE');
+    }
+    return raw;
+}
 /**
  * 严格受 maxOutputLength 上界保护的单流 ZIP 校验（R3-003 & R3-020）：
  * - 输出超过 expectedBytes 时在底层立即触发 ERR_BUFFER_TOO_LARGE，绝不分配 1MiB 级解压炸弹；
@@ -105,10 +126,7 @@ function validateSingleZipStream(data, expectedBytes, maxInflateBudgetBytes) {
         };
     }
     try {
-        const res = zlib.inflateSync(data, {
-            info: true,
-            maxOutputLength: expectedBytes,
-        });
+        const res = inflateSyncWithInfo(data, expectedBytes);
         if (res.buffer.byteLength !== expectedBytes) {
             return {
                 valid: false,
@@ -161,10 +179,7 @@ function validateCompositeZipStreams(payload, channels, expectedChannelBytes, ex
     let firstOutLen;
     let firstConsumed;
     try {
-        const first = zlib.inflateSync(payload, {
-            info: true,
-            maxOutputLength: expectedTotalBytes,
-        });
+        const first = inflateSyncWithInfo(payload, expectedTotalBytes);
         firstOutLen = first.buffer.byteLength;
         firstConsumed = first.engine.bytesWritten;
     }
@@ -200,10 +215,7 @@ function validateCompositeZipStreams(payload, channels, expectedChannelBytes, ex
                 };
             }
             try {
-                const next = zlib.inflateSync(payload.subarray(offset), {
-                    info: true,
-                    maxOutputLength: expectedChannelBytes,
-                });
+                const next = inflateSyncWithInfo(payload.subarray(offset), expectedChannelBytes);
                 if (next.buffer.byteLength !== expectedChannelBytes) {
                     return {
                         valid: false,

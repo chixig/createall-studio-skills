@@ -8,8 +8,8 @@
 
 | 文件 | 版本 | 作用 | 运行时消费者 |
 | :--- | :-: | :--- | :--- |
-| `module-rules.json` | `2.3.0` | 19 种标准业务职责（`M01–M19`）、共享底图、结构聚类、重复标题与 DAG 切分参数、跨品类隔离 `X` | `packages/template-parser/src/module-segmenter.ts` |
-| `semantic-taxonomy-rules.json` | `2.3.0` | 41 个业务二级子类（`E01–E18 / F01–F10 / D01–D13`）、双场景默认表、占位文案与全同尺码值检测、6 类待确认触发器、内部预处理与视觉映射 | `packages/template-parser/src/semantic-classifier.ts` |
+| `module-rules.json` | `2.4.0` | 19 种标准业务职责（`M01–M19`）、共享底图、尺码边界、标准分组置信度、结构聚类、重复标题与 DAG 切分参数、跨品类隔离 `X` | `packages/template-parser/src/module-segmenter.ts` |
+| `semantic-taxonomy-rules.json` | `2.4.0` | 41 个业务二级子类（`E01–E18 / F01–F10 / D01–D13`）、双场景默认表、照片几何与形状、局部组件、档案文字保护、占位文案与全同尺码值检测、6 类待确认触发器、内部预处理与视觉映射 | `semantic-classifier.ts`、`raster-geometry.ts`、`psd-analyzer.ts`、`module-segmenter.ts` |
 | `bucket-rules.json` | `1.0.0` | 底层技术分层（桶 A/B/C）面积阈值、图层名识别词表、复杂失真特效键表、旧分带带高 | `packages/template-parser/src/psd-analyzer.ts` |
 | `font-rules.json` | `1.0.0` | 4 套受控免费开源字体精确白名单 + 商用字体版权与开源替代规则表 | `packages/template-parser/src/font-policy.ts` |
 | `fake-text-keywords.json` | `1.0.0` | 桶 C 死图假字高危词典（旧促销、价格符号、尺码/面料成分、水洗标/款号） | `packages/template-parser/src/ocr-sweep.ts` |

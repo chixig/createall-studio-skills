@@ -299,7 +299,7 @@ function requireRule(ok, ctx) {
 }
 function semanticHeader(json) {
     const updatedAt = asNonEmptyString(json.updatedAt, 'updatedAt');
-    requireRule(json.schemaVersion === '2.3.0' && /^\d{4}-\d{2}-\d{2}$/.test(updatedAt)
+    requireRule(json.schemaVersion === '2.4.0' && /^\d{4}-\d{2}-\d{2}$/.test(updatedAt)
         && Number.isFinite(Date.parse(updatedAt)) && new Date(updatedAt).toISOString().startsWith(updatedAt), 'version/date');
     return { schemaVersion: json.schemaVersion, updatedAt };
 }
@@ -333,6 +333,7 @@ function parseDuty(value, isolation) {
         positionPrior: row.positionPrior === 0 ? 0 : ratio(row.positionPrior, code),
         textPattern: pattern(row.textPattern, code),
         groupPattern: pattern(row.groupPattern, code),
+        exactGroupPattern: pattern('^(?:' + asNonEmptyString(row.groupPattern, code) + ')$', code),
         visualWeight: integer(row.visualWeight, code),
         structureWeight: integer(row.structureWeight, code),
     });
@@ -418,6 +419,8 @@ export function loadModuleRulesFromDisk() {
         shortLabelMaxLength: integer(structureRaw.shortLabelMaxLength, 'shortLabelMaxLength'),
         detailCaptionPattern: pattern(structureRaw.detailCaptionPattern, 'detailCaptionPattern'),
         clusterWindowWidths: widths(structureRaw.clusterWindowWidths, 'clusterWindowWidths'),
+        standardGroupConfidence: ratio(structureRaw.standardGroupConfidence, 'standardGroupConfidence'),
+        lowConfidenceThreshold: ratio(structureRaw.lowConfidenceThreshold, 'lowConfidenceThreshold'),
         sizeTermPattern: pattern(structureRaw.sizeTermPattern, 'sizeTermPattern'),
         sizeMinTerms: integer(structureRaw.sizeMinTerms, 'sizeMinTerms'),
         fittingPatterns: patterns(structureRaw.fittingPatterns, 'fittingPatterns'),
@@ -434,6 +437,7 @@ export function loadModuleRulesFromDisk() {
         && visual.jumpChannelDiffMin <= 255 && dag.hardConflicts === 0 && sharedComponents.navMinTerms >= 3
         && structure.terminalPairMaxWidthRatio > structure.terminalPairMinWidthRatio
         && dag.repeatCutMinWidths >= dag.repeatAnchorMinWidths
+        && structure.standardGroupConfidence >= structure.lowConfidenceThreshold
         && structure.scaleMinGroups <= structure.scalePatterns.length, 'segmentation bounds');
     return Object.freeze({
         ...semanticHeader(json), modules, isolation: parseDuty(json.isolation, true),
@@ -528,8 +532,68 @@ export function loadSemanticTaxonomyRulesFromDisk() {
     for (const value of Object.values(actions)) {
         requireRule(['direct', 'protected', 'rebuild', 'replace'].includes(asNonEmptyString(value, 'operation')), 'operation');
     }
+    const geometryRaw = asRecord(json.rasterGeometry, 'rasterGeometry');
+    const rasterGeometry = Object.freeze({
+        alphaThreshold: integer(geometryRaw.alphaThreshold, 'alphaThreshold'),
+        whiteThreshold: integer(geometryRaw.whiteThreshold, 'whiteThreshold'),
+        minMarginPx: integer(geometryRaw.minMarginPx, 'minMarginPx'),
+        minContentDensity: ratio(geometryRaw.minContentDensity, 'minContentDensity'),
+        splitMinWidthRatio: ratio(geometryRaw.splitMinWidthRatio, 'splitMinWidthRatio'),
+        splitMinHeightPx: integer(geometryRaw.splitMinHeightPx, 'splitMinHeightPx'),
+        seamStartRatio: ratio(geometryRaw.seamStartRatio, 'seamStartRatio'),
+        seamEndRatio: ratio(geometryRaw.seamEndRatio, 'seamEndRatio'),
+        minSeamPx: integer(geometryRaw.minSeamPx, 'minSeamPx'),
+        maxSeamInkRatio: ratio(geometryRaw.maxSeamInkRatio, 'maxSeamInkRatio'),
+        bandHeightRatio: ratio(geometryRaw.bandHeightRatio, 'bandHeightRatio'),
+        secondarySeamMinPx: integer(geometryRaw.secondarySeamMinPx, 'secondarySeamMinPx'),
+        secondarySeamMaxInkRatio: ratio(geometryRaw.secondarySeamMaxInkRatio, 'secondarySeamMaxInkRatio'),
+        maxDividerPx: integer(geometryRaw.maxDividerPx, 'maxDividerPx'),
+        minPanelWidthRatio: ratio(geometryRaw.minPanelWidthRatio, 'minPanelWidthRatio'),
+        minPanelHeightPx: integer(geometryRaw.minPanelHeightPx, 'minPanelHeightPx'),
+        minHeightSimilarity: ratio(geometryRaw.minHeightSimilarity, 'minHeightSimilarity'),
+        minVerticalOverlapRatio: ratio(geometryRaw.minVerticalOverlapRatio, 'minVerticalOverlapRatio'),
+        minBandDensity: ratio(geometryRaw.minBandDensity, 'minBandDensity'),
+        stackMinSideRatio: ratio(geometryRaw.stackMinSideRatio, 'stackMinSideRatio'),
+        circleName: pattern(geometryRaw.circleName, 'circleName'),
+        roundedName: pattern(geometryRaw.roundedName, 'roundedName'),
+        ellipseMinAspect: ratio(geometryRaw.ellipseMinAspect, 'ellipseMinAspect'),
+        circleMinAspect: ratio(geometryRaw.circleMinAspect, 'circleMinAspect'),
+        circleMinOpaqueRatio: ratio(geometryRaw.circleMinOpaqueRatio, 'circleMinOpaqueRatio'),
+        circleMaxOpaqueRatio: ratio(geometryRaw.circleMaxOpaqueRatio, 'circleMaxOpaqueRatio'),
+        irregularMinCorners: integer(geometryRaw.irregularMinCorners, 'irregularMinCorners'),
+        smartMinSidePx: integer(geometryRaw.smartMinSidePx, 'smartMinSidePx'),
+        smartMinOpacity: ratio(geometryRaw.smartMinOpacity, 'smartMinOpacity'),
+        smartMinOpaqueRatio: ratio(geometryRaw.smartMinOpaqueRatio, 'smartMinOpaqueRatio'),
+        overlayMaxOpaqueRatio: ratio(geometryRaw.overlayMaxOpaqueRatio, 'overlayMaxOpaqueRatio'),
+    });
+    requireRule(rasterGeometry.alphaThreshold < 255 && rasterGeometry.whiteThreshold < 255
+        && rasterGeometry.seamStartRatio < rasterGeometry.seamEndRatio && rasterGeometry.bandHeightRatio <= 0.5
+        && rasterGeometry.minPanelWidthRatio < 0.5 && rasterGeometry.stackMinSideRatio < 0.5
+        && rasterGeometry.irregularMinCorners <= 4
+        && rasterGeometry.circleMinOpaqueRatio <= rasterGeometry.circleMaxOpaqueRatio
+        && rasterGeometry.ellipseMinAspect <= rasterGeometry.circleMinAspect
+        && rasterGeometry.smartMinOpaqueRatio <= rasterGeometry.overlayMaxOpaqueRatio, 'rasterGeometry bounds');
     const detectionRaw = asRecord(json.detection, 'detection');
     const detection = Object.freeze({
+        archiveField: pattern(detectionRaw.archiveField, 'archiveField'),
+        archivePrice: pattern(detectionRaw.archivePrice, 'archivePrice'),
+        promotion: pattern(detectionRaw.promotion, 'promotion'),
+        parameterStructure: pattern(detectionRaw.parameterStructure, 'parameterStructure'),
+        sizeText: pattern(detectionRaw.sizeText, 'sizeText'),
+        attributeHeading: pattern(detectionRaw.attributeHeading, 'attributeHeading'),
+        attributeTick: pattern(detectionRaw.attributeTick, 'attributeTick'),
+        careHeading: pattern(detectionRaw.careHeading, 'careHeading'),
+        careBody: pattern(detectionRaw.careBody, 'careBody'),
+        attributeMaxSideGapRatio: ratio(detectionRaw.attributeMaxSideGapRatio, 'attributeMaxSideGapRatio'),
+        attributeAlignmentRatio: ratio(detectionRaw.attributeAlignmentRatio, 'attributeAlignmentRatio'),
+        attributeMinTicks: integer(detectionRaw.attributeMinTicks, 'attributeMinTicks'),
+        framePhotoOverlapRatio: ratio(detectionRaw.framePhotoOverlapRatio, 'framePhotoOverlapRatio'),
+        largeColorPhotoAreaRatio: ratio(detectionRaw.largeColorPhotoAreaRatio, 'largeColorPhotoAreaRatio'),
+        largeColorPhotoMinSideRatio: ratio(detectionRaw.largeColorPhotoMinSideRatio, 'largeColorPhotoMinSideRatio'),
+        iconMaxSidePx: integer(detectionRaw.iconMaxSidePx, 'iconMaxSidePx'),
+        iconMaxOpaqueRatio: ratio(detectionRaw.iconMaxOpaqueRatio, 'iconMaxOpaqueRatio'),
+        iconRowMinItems: integer(detectionRaw.iconRowMinItems, 'iconRowMinItems'),
+        iconSizeSimilarity: ratio(detectionRaw.iconSizeSimilarity, 'iconSizeSimilarity'),
         disclaimer: pattern(detectionRaw['disclaimer'], 'disclaimer'),
         watermark: pattern(detectionRaw['watermark'], 'watermark'),
         brand: pattern(detectionRaw['brand'], 'brand'),
@@ -565,7 +629,7 @@ export function loadSemanticTaxonomyRulesFromDisk() {
     });
     requireRule(detection.qrMinPx <= detection.qrMaxPx && detection.compositionDelta <= 100, 'detection');
     return Object.freeze({
-        ...semanticHeader(json), subtypes, scenarioDefaults, detection, internalPreprocess,
+        ...semanticHeader(json), subtypes, scenarioDefaults, detection, rasterGeometry, internalPreprocess,
         photoDefaults: Object.freeze(photoDefaults),
         pendingConfirmTriggers: Object.freeze(triggers),
         visionAuditRoleMapping: Object.freeze({

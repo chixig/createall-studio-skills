@@ -1,4 +1,5 @@
 import { buildSemanticManifest } from './semantic-classifier.js';
+import { measureRasterGeometry } from './raster-geometry.js';
 import { extractVisualCutCandidates } from './module-segmenter.js';
 import crypto from 'node:crypto';
 import fsSync from 'node:fs';
@@ -11,7 +12,7 @@ import { auditRawPsdTextEngineData, } from './engine-data-audit.js';
 import { buildFontAuditReport, validateAndSnapshotCustomFontRules, } from './font-policy.js';
 import { readPsdHeaderFromBytes, readPsdHeaderFromFile } from './header.js';
 import { createOfflineHeuristicOcrAdapter, evaluateOcrUnitResults, safeFormatDiagnosticValue, stripInvisibleForVisibilityCheck, } from './ocr-sweep.js';
-import { LOADED_BUCKET_RULES } from './rules-loader.js';
+import { LOADED_BUCKET_RULES, LOADED_SEMANTIC_TAXONOMY_RULES } from './rules-loader.js';
 const COMPLEX_EFFECT_KEYS = LOADED_BUCKET_RULES.complexEffectKeys;
 const SUSPICIOUS_RASTER_TEXT_NAME_REGEX = LOADED_BUCKET_RULES.suspiciousRasterTextNameRegex;
 const SIZE_TABLE_NAME_REGEX = LOADED_BUCKET_RULES.sizeTableNameRegex;
@@ -39,12 +40,15 @@ function ensurePureImageDataRuntime() {
     const disabledCanvas = () => {
         throw new Error('Canvas rendering is disabled in template-parser; pure ImageData mode only');
     };
-    const pureImageDataFactory = ((width, height) => ({
-        width,
-        height,
-        colorSpace: 'srgb',
-        data: new Uint8ClampedArray(width * height * 4),
-    }));
+    const pureImageDataFactory = (width, height) => {
+        const img = {
+            width,
+            height,
+            colorSpace: 'srgb',
+            data: new Uint8ClampedArray(width * height * 4),
+        };
+        return img;
+    };
     initializeCanvas(disabledCanvas, pureImageDataFactory);
     pureImageDataReady = true;
 }
@@ -5661,22 +5665,27 @@ function analyzeParsedPsd(psd, header, sourceDigest, parseDiagnostics, rawEngine
                         });
                     }
                 }
+                const { smartMinSidePx } = LOADED_SEMANTIC_TAXONOMY_RULES.rasterGeometry;
+                const isImageSlotCandidate = semanticRole !== 'SIZE_TABLE' && semanticRole !== 'MEASUREMENT_DIAGRAM'
+                    && Math.min(rel.effectiveClippedBBox.width, rel.effectiveClippedBBox.height) >= smartMinSidePx;
                 bucketB.push({
                     layerId: rel.nodeId,
                     sourceLayerId: rel.sourceLayerId,
                     layerPath: rel.layerPath,
                     layerName: rel.layerName,
                     kind: 'SMART_OBJECT',
+                    pixelDigest: soPixelStats.pixelDigest,
+                    ...(!rel.clipBaseId && !node.hasVisualClippedChildren && effectiveSoPixelStatus === 'VERIFIED'
+                        ? measureRasterGeometry(soDecode.data, rel.sourceBBox, rel.effectiveClippedBBox, canvasWidth, clamp(layer.opacity ?? 1, 0, 1), isImageSlotCandidate && !soPixelStats.isUniformVisibleColor
+                            && !hasAnyActiveRasterMask && !hasActiveVectorMask && !rel.effectiveActiveEffects.length, 'SMART_OBJECT')
+                        : undefined),
                     slotRole: 'SMART_OBJECT_SLOT',
                     compilationStrategy: semanticRole === 'SIZE_TABLE'
                         ? 'COMPONENT_SLOT'
                         : hasNonAffineOrWarp || activeSmartFilters.length > 0
                             ? 'RASTER_FIDELITY_PENDING'
                             : 'IMAGE_SLOT',
-                    isImageSlotCandidate: semanticRole !== 'SIZE_TABLE' &&
-                        semanticRole !== 'MEASUREMENT_DIAGRAM' &&
-                        rel.effectiveClippedBBox.width >= 120 &&
-                        rel.effectiveClippedBBox.height >= 120,
+                    isImageSlotCandidate,
                     bbox: rel.sourceBBox,
                     canvasClippedBBox: rel.effectiveClippedBBox,
                     isClippingBase: node.hasVisualClippedChildren,
@@ -6280,6 +6289,7 @@ function analyzeParsedPsd(psd, header, sourceDigest, parseDiagnostics, rawEngine
                 layerPath: rel.layerPath,
                 layerName: rel.layerName,
                 kind: 'CLIPPED_SLOT_CONTENT',
+                pixelDigest: pixelInfo.pixelDigest,
                 slotRole: 'IMAGE_SLOT_SAMPLE_CONTENT',
                 compilationStrategy: 'IMAGE_SLOT',
                 isImageSlotCandidate: false,
@@ -6434,6 +6444,10 @@ function analyzeParsedPsd(psd, header, sourceDigest, parseDiagnostics, rawEngine
             layerPath: rel.layerPath,
             layerName: rel.layerName,
             unitKind: 'STATIC_RASTER_LAYER',
+            ...(effectivePixelStatus === 'VERIFIED'
+                ? measureRasterGeometry(rasterPixels, rel.sourceBBox, clippedBox, canvasWidth, clamp(layer.opacity ?? 1, 0, 1), !isRootCanvasBackground && !isThinDecorativeStrip && !rasterHasAnyShapingMask
+                    && !rel.effectiveActiveEffects.length && !pixelInfo.isUniformVisibleColor, 'RASTER')
+                : undefined),
             renderRole: isRootCanvasBackground ? 'BACKGROUND' : isThinDecorativeStrip ? 'DECORATION' : 'STATIC',
             retention: 'KEEP',
             ocrDisposition: 'INCLUDE_IN_MERGED_SCREEN',
@@ -7001,27 +7015,26 @@ function snapshotBufferSourceMeta(bytes, rawMeta) {
     let rawSampleRole;
     let rawDeclaredSize;
     if (rawMeta && typeof rawMeta === 'object' && !utilTypes.isProxy(rawMeta)) {
-        const obj = rawMeta;
         try {
-            rawFilePath = obj['filePath'];
+            rawFilePath = Reflect.get(rawMeta, 'filePath');
         }
         catch {
             rawFilePath = undefined;
         }
         try {
-            rawRelativePath = obj['relativePath'];
+            rawRelativePath = Reflect.get(rawMeta, 'relativePath');
         }
         catch {
             rawRelativePath = undefined;
         }
         try {
-            rawSampleRole = obj['sampleRole'];
+            rawSampleRole = Reflect.get(rawMeta, 'sampleRole');
         }
         catch {
             rawSampleRole = undefined;
         }
         try {
-            rawDeclaredSize = obj['fileSizeBytes'];
+            rawDeclaredSize = Reflect.get(rawMeta, 'fileSizeBytes');
         }
         catch {
             rawDeclaredSize = undefined;

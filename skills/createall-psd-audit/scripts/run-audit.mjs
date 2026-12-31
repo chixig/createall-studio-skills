@@ -1365,6 +1365,7 @@ async function cmdRenderReport(flags, ctx) {
         layerPaths,
         contentTypes,
         clipBaseId,
+        slotShape: o.slotShape || null,
         textPreview,
         displayTitle,
         visionWarning,
